@@ -922,7 +922,7 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
   <div id="qrcode"></div>  
   <div class="qr-label">SCAN TO PAY - KHQR</div>  
  </div>  
- <div class="countdown">ម៉ោងបង្ហាញ៖ <span id="countdown">02:30</span></div>  
+ <div class="countdown">ម៉ោងបង្ហាញ៖ <span id="countdown">01:30</span></div>  
  <p class="payment-note" id="payment-instruction">សូមបើកកម្មវិធីធនាគារដែលគាំទ្រ KHQR ហើយស្កេន QR ខាងលើ។</p>  
 </section>  <section id="delivery-box" class="delivery-box">  
  <h3>ការទូទាត់ជោគជ័យ ✓</h3>  
@@ -1981,7 +1981,7 @@ async function createPayment(productId, button){
         const expiry = pay.expires_at ||
             new Date(
                 Date.now() +
-                Number(pay.expires_in_seconds || 150) * 1000
+                Number(pay.expires_in_seconds || 90) * 1000
             ).toISOString();
 
         savePendingPurchase({
