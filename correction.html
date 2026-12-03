@@ -1,1 +1,268 @@
 
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SNV - កែប្រែព័ត៌មាន</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #10131e;
+      color: white;
+      font-family: sans-serif;
+    }
+    .container {
+      max-width: 520px;
+      margin: 35px auto;
+      padding: 22px;
+      background: #20243a;
+      border-radius: 16px;
+    }
+    h2 { text-align: center; color: #b8aaff; }
+    .receipt { color: #ccc; text-align: center; }
+    label { display: block; margin-top: 18px; }
+    input {
+      width: 100%;
+      padding: 13px;
+      margin-top: 7px;
+      border: 1px solid #555;
+      border-radius: 8px;
+      background: #111827;
+      color: white;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 22px;
+      border: 0;
+      border-radius: 9px;
+      background: #7562e8;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    button:disabled { opacity: .5; }
+    #message {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 8px;
+      text-align: center;
+      white-space: pre-wrap;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>SNV Game Top-up</h2>
+    <h3 style="text-align:center">សំណើកែប្រែព័ត៌មាន</h3>
+
+    <p class="receipt" id="receipt">កំពុងពិនិត្យតំណ...</p>
+
+    <div id="formArea" class="hidden">
+      <p>សូមបញ្ចូលព័ត៌មានថ្មីតាមប្រអប់ដែលបានស្នើសុំ។</p>
+      <div id="fields"></div>
+      <button id="submitBtn" onclick="submitCorrection()">
+        បញ្ជូនព័ត៌មានថ្មី
+      </button>
+    </div>
+
+    <div id="message"></div>
+  </div>
+
+<script>
+const SUPABASE_URL =
+  "https://ckqfewtvpirmxcanmyiu.supabase.co";
+
+// ដាក់ Publishable/Anon Key ពីវេបសាយចាស់របស់អ្នកនៅទីនេះ
+// កុំដាក់ Service Role Key ឬ Secret Key។
+const SUPABASE_ANON_KEY = "PASTE_YOUR_PUBLIC_KEY_HERE";
+
+const FUNCTION_URL =
+  SUPABASE_URL + "/functions/v1/snv-extra-submit-correction";
+
+const token = new URLSearchParams(location.search).get("token");
+
+const fieldInfo = {
+  game_uid: {
+    label: "Game UID",
+    type: "text"
+  },
+  game_email: {
+    label: "អ៊ីមែល (Email)",
+    type: "email"
+  },
+  game_case_id: {
+    label: "Case ID",
+    type: "text"
+  },
+  game_reference_code: {
+    label: "Reference Code",
+    type: "text"
+  }
+};
+
+let requestedFields = [];
+
+function showMessage(text, success = false) {
+  const box = document.getElementById("message");
+  box.textContent = text;
+  box.style.background = success ? "#17452e" : "#54252b";
+}
+
+async function callFunction(data) {
+  const response = await fetch(FUNCTION_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + SUPABASE_ANON_KEY
+    },
+    body: JSON.stringify(data)
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.error || result.message || "មានបញ្ហាក្នុងការភ្ជាប់ប្រព័ន្ធ");
+  }
+
+  return result;
+}
+
+async function loadCorrection() {
+  try {
+    if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+      throw new Error("តំណកែព័ត៌មានមិនត្រឹមត្រូវទេ។");
+    }
+
+    if (SUPABASE_ANON_KEY === "PASTE_YOUR_PUBLIC_KEY_HERE") {
+      throw new Error("មិនទាន់បានដាក់ Public Key ទេ។");
+    }
+
+    const data = await callFunction({
+      action: "preview",
+      token: token
+    });
+
+    if (data.success === false || data.error) {
+      throw new Error(data.error || "មិនអាចបើកសំណើកែព័ត៌មានបានទេ។");
+    }
+
+    const correction = data.correction || data;
+    const purchase = data.purchase || data;
+
+    requestedFields =
+      correction.requested_fields ||
+      data.requested_fields ||
+      [];
+
+    if (!Array.isArray(requestedFields) || requestedFields.length === 0) {
+      throw new Error("មិនមានព័ត៌មានដែលត្រូវកែទេ។");
+    }
+
+    const receipt =
+      purchase.receipt_code ||
+      correction.receipt_code ||
+      data.receipt_code ||
+      "";
+
+    document.getElementById("receipt").textContent =
+      "លេខវិក្កយបត្រ៖ " + (receipt || "មិនមាន");
+
+    const currentValues =
+      purchase.current_values ||
+      purchase.values ||
+      purchase ||
+      {};
+
+    const fieldsBox = document.getElementById("fields");
+
+    requestedFields.forEach((key) => {
+      const info = fieldInfo[key];
+      if (!info) return;
+
+      const label = document.createElement("label");
+      label.textContent = info.label;
+
+      const input = document.createElement("input");
+      input.type = info.type;
+      input.id = "field_" + key;
+      input.autocomplete = "off";
+      input.value = currentValues[key] || "";
+
+      label.appendChild(input);
+      fieldsBox.appendChild(label);
+    });
+
+    if (fieldsBox.children.length === 0) {
+      throw new Error("មិនអាចស្គាល់ប្រភេទព័ត៌មានដែលត្រូវកែបានទេ។");
+    }
+
+    document.getElementById("formArea").classList.remove("hidden");
+    document.getElementById("message").textContent = "";
+
+  } catch (error) {
+    showMessage(error.message);
+  }
+}
+
+async function submitCorrection() {
+  const button = document.getElementById("submitBtn");
+  const values = {};
+
+  for (const key of requestedFields) {
+    if (!fieldInfo[key]) continue;
+
+    const input = document.getElementById("field_" + key);
+    if (!input) continue;
+
+    const value = input.value.trim();
+
+    if (!value) {
+      showMessage("សូមបំពេញ " + fieldInfo[key].label + " ជាមុនសិន។");
+      input.focus();
+      return;
+    }
+
+    values[key] = value;
+  }
+
+  try {
+    button.disabled = true;
+    button.textContent = "កំពុងបញ្ជូន...";
+
+    const result = await callFunction({
+      action: "submit",
+      token: token,
+      values: values
+    });
+
+    if (result.success === false || result.error) {
+      throw new Error(result.error || "ការបញ្ជូនមិនបានជោគជ័យទេ។");
+    }
+
+    document.getElementById("formArea").classList.add("hidden");
+
+    showMessage(
+      "បានបញ្ជូនព័ត៌មានថ្មីដោយជោគជ័យ!\nលេខវិក្កយបត្រ៖ " +
+      (result.receipt_code || ""),
+      true
+    );
+
+  } catch (error) {
+    showMessage(error.message);
+    button.disabled = false;
+    button.textContent = "បញ្ជូនព័ត៌មានថ្មី";
+  }
+}
+
+loadCorrection();
+</script>
+</body>
+</html>
+
