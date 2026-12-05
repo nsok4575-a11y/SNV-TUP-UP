@@ -368,125 +368,188 @@ function extraStartVerify(id,expiry){
         extraScheduleVerify();
     });
 }
+
 async function extraCreatePayment(){
-if(extraCreating||!extraSelectedProduct)return;
-const uid=byId("extra-game-uid").value.trim();
-const email=byId("extra-game-email").value.trim();
-if(!uid||!email){
-extraMsg("សូមបំពេញ Game UID និង Game Email ជាមុនសិន។");
-return;
-}
-if(!/^[^\s@]+@[^\s@]+.[^\s@]+$/.test(email)){
-extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
-return;
-}
-const old = extraGetPending();
+    if(extraCreating || !extraSelectedProduct) return;
 
-if(old?.purchaseId && old.status !== "paid"){
+    const uid = byId("extra-game-uid").value.trim();
+    const email = byId("extra-game-email").value.trim();
 
-    const expiry = old.expiresAt
-        ? new Date(old.expiresAt).getTime()
-        : NaN;
-
-    if(!Number.isFinite(expiry)){
-        extraMsg("មិនអាចផ្ទៀងផ្ទាត់ពេលផុតកំណត់នៃការបញ្ជាទិញចាស់បានទេ។");
+    if(!uid || !email){
+        extraMsg("សូមបំពេញ Game UID និង Game Email ជាមុនសិន។");
         return;
     }
 
-    if(Date.now() < expiry){
-        extraMsg("ការបញ្ជាទិញចាស់មិនទាន់ផុតកំណត់ទេ។");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+        extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
         return;
     }
+
+    const old = extraGetPending();
+
+    if(old?.purchaseId && old.status !== "paid"){
+        const expiry = old.expiresAt
+            ? new Date(old.expiresAt).getTime()
+            : NaN;
+
+        if(!Number.isFinite(expiry)){
+            extraMsg("មិនអាចផ្ទៀងផ្ទាត់ពេលផុតកំណត់នៃការបញ្ជាទិញចាស់បានទេ។");
+            return;
+        }
+
+        if(Date.now() < expiry){
+            extraMsg("ការបញ្ជាទិញចាស់មិនទាន់ផុតកំណត់ទេ។");
+            return;
+        }
+
+        try{
+            const {data,error} =
+                await supabaseClient.functions.invoke(
+                    "snv-extra-verify",
+                    {
+                        body:{
+                            purchase_id:old.purchaseId
+                        }
+                    }
+                );
+
+            if(error) throw error;
+
+            if(data?.success && data?.paid === true){
+                old.status = "paid";
+                extraSavePending(old);
+                extraMsg("ការបញ្ជាទិញចាស់បានទូទាត់រួចហើយ។");
+                return;
+            }
+
+            if(data?.success && data?.paid === false){
+                localStorage.removeItem(EXTRA_PENDING_KEY);
+            }else{
+                extraMsg("Server មិនទាន់អាចបញ្ជាក់ស្ថានភាពការទូទាត់ចាស់បានទេ។");
+                return;
+            }
+
+        }catch(e){
+            console.warn("Old purchase verification:",e);
+            extraMsg("មិនអាចផ្ទៀងផ្ទាត់ការបញ្ជាទិញចាស់បានទេ។ សូមសាកម្ដងទៀត។");
+            return;
+        }
+    }
+
+    extraCreating = true;
+    byId("extra-confirm-buy").disabled = true;
+    byId("extra-confirm-buy").textContent = "កំពុងបង្កើត...";
 
     try{
+        const c = getOrCreateCustomerCredentials();
+
+        const body = {
+            product_id:extraSelectedProduct.id,
+            game_uid:uid,
+            game_email:email,
+            game_case_id:byId("extra-game-case").value.trim(),
+            game_reference_code:byId("extra-game-reference").value.trim(),
+            device_secret:c.deviceSecret,
+            history_pin:c.historyPin
+        };
+
         const {data,error} =
             await supabaseClient.functions.invoke(
-                "snv-extra-verify",
-                {
-                    body:{
-                        purchase_id:old.purchaseId
-                    }
-                }
+                "snv-extra-create",
+                {body}
             );
 
         if(error) throw error;
 
-        if(data?.success && data?.paid === true){
-            old.status = "paid";
-            extraSavePending(old);
-
-            extraMsg("ការបញ្ជាទិញចាស់បានទូទាត់រួចហើយ។");
-            return;
+        if(!data?.success || !data.purchase || !data.payment?.qr){
+            throw new Error(data?.error || "ទិន្នន័យ KHQR មិនត្រឹមត្រូវទេ។");
         }
 
-        if(data?.success && data?.paid === false){
-            localStorage.removeItem(EXTRA_PENDING_KEY);
-        }else{
-            extraMsg("Server មិនទាន់អាចបញ្ជាក់ស្ថានភាពការទូទាត់ចាស់បានទេ។");
-            return;
+        const p = data.purchase;
+        const pay = data.payment;
+
+        if(!p.id){
+            throw new Error("Server មិនបានផ្ញើ purchase ID មកទេ។");
         }
+
+        saveCustomerCredentials(c.deviceSecret,c.historyPin);
+        byId("saved-pin").textContent = c.historyPin;
+
+        extraPurchaseId = p.id;
+
+        byId("extra-receipt").textContent = p.receipt_code || "-";
+        byId("extra-order-product").textContent =
+            p.product_name || extraSelectedProduct.title;
+
+        byId("extra-order-amount").textContent =
+            Number(p.amount).toFixed(2) + " " + (p.currency || "USD");
+
+        byId("extra-order-status").textContent =
+            p.payment_status || "awaiting_payment";
+
+        byId("extra-order-status").className = "";
+        byId("extra-qrcode").innerHTML = "";
+
+        new QRCode(byId("extra-qrcode"),{
+            text:pay.qr,
+            width:230,
+            height:230,
+            correctLevel:QRCode.CorrectLevel.L
+        });
+
+        byId("extra-qr-area").style.display = "block";
+        byId("extra-done-button").style.display = "none";
+
+        byId("extra-payment-note").textContent =
+            "សូមស្កេន KHQR។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ដោយស្វ័យប្រវត្តិ។";
+
+        byId("extra-game-info").textContent =
+            "Game UID: " + uid + " | Game Email: " + email;
+
+        byId("extra-payment-box").style.display = "block";
+
+        extraCloseBuy();
+
+        const expiry = pay.expires_at ||
+            new Date(
+                Date.now() + Number(pay.expires_in_seconds || 150) * 1000
+            ).toISOString();
+
+        extraSavePending({
+            purchaseId:p.id,
+            receiptCode:p.receipt_code || "",
+            productName:p.product_name || extraSelectedProduct.title,
+            amount:p.amount,
+            currency:p.currency || "USD",
+            expiresAt:expiry,
+            status:"awaiting_payment"
+        });
+
+        extraStartVerify(p.id,expiry);
+
+        byId("extra-payment-box").scrollIntoView({behavior:"smooth"});
+
+        let msg = "បានបង្កើត KHQR ដោយជោគជ័យ។";
+
+        if(c.isNew){
+            msg += " Recovery PIN របស់អ្នកគឺ " +
+                c.historyPin +
+                "។ សូមរក្សាទុក PIN នេះ។";
+        }
+
+        extraMsg(msg,"success");
 
     }catch(e){
-        console.warn("Old purchase verification:",e);
-        extraMsg("មិនអាចផ្ទៀងផ្ទាត់ការបញ្ជាទិញចាស់បានទេ។ សូមសាកម្ដងទៀត។");
-        return;
+        console.error(e);
+        extraMsg("បង្កើត KHQR មិនបាន៖ " + (e.message || ""));
+
+    }finally{
+        extraCreating = false;
+        byId("extra-confirm-buy").disabled = false;
+        byId("extra-confirm-buy").textContent = "បង្កើត KHQR";
     }
 }
-extraCreating=true;
-byId("extra-confirm-buy").disabled=true;
-byId("extra-confirm-buy").textContent="កំពុងបង្កើត...";
-try{
-const body={
-product_id:extraSelectedProduct.id,
-game_uid:uid,
-game_email:email,
-game_case_id:byId("extra-game-case").value.trim(),
-game_reference_code:byId("extra-game-reference").value.trim()
-};
-const {data,error}=await supabaseClient.functions.invoke("snv-extra-create",{body});
-if(error)throw error;
-if(!data?.success||!data.purchase||!data.payment?.qr){
-throw new Error(data?.error||"ទិន្នន័យ KHQR មិនត្រឹមត្រូវទេ។");
-}
-const p=data.purchase,pay=data.payment;
-extraPurchaseId=p.id;
-byId("extra-receipt").textContent=p.receipt_code||"-";
-byId("extra-order-product").textContent=p.product_name||extraSelectedProduct.title;
-byId("extra-order-amount").textContent=Number(p.amount).toFixed(2)+" "+(p.currency||"USD");
-byId("extra-order-status").textContent=p.payment_status||"awaiting_payment";
-byId("extra-order-status").className="";
-byId("extra-qrcode").innerHTML="";
-new QRCode(byId("extra-qrcode"),{
-text:pay.qr,width:230,height:230,correctLevel:QRCode.CorrectLevel.L
-});
-byId("extra-qr-area").style.display="block";
-byId("extra-done-button").style.display="none";
-byId("extra-payment-note").textContent="សូមស្កេន KHQR។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ដោយស្វ័យប្រវត្តិ។";
-byId("extra-game-info").textContent="Game UID: "+uid+" | Game Email: "+email;
-byId("extra-payment-box").style.display="block";
-extraCloseBuy();
-const expiry=pay.expires_at||new Date(Date.now()+Number(pay.expires_in_seconds||150)*1000).toISOString();
-extraSavePending({
-purchaseId:p.id,
-receiptCode:p.receipt_code||"",
-productName:p.product_name||extraSelectedProduct.title,
-amount:p.amount,
-currency:p.currency||"USD",
-expiresAt:expiry,
-status:"awaiting_payment"
-});
-extraStartVerify(p.id,expiry);
-byId("extra-payment-box").scrollIntoView({behavior:"smooth"});
-extraMsg("បានបង្កើត KHQR ដោយជោគជ័យ។","success");
-}catch(e){
-console.error(e);
-extraMsg("បង្កើត KHQR មិនបាន៖ "+(e.message||""));
-}finally{
-extraCreating=false;
-byId("extra-confirm-buy").disabled=false;
-byId("extra-confirm-buy").textContent="បង្កើត KHQR";
-}
-}
+
 function extraRestorePending(){
 const p=extraGetPending();
 if(!p?.purchaseId)return;
