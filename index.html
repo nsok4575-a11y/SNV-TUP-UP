@@ -2175,26 +2175,53 @@ function renderPurchaseHistory(purchases){
 
             const b = document.createElement("button");
             b.type = "button";
-            b.textContent = "បង្ហាញព័ត៌មានកញ្ចប់";
+            b.textContent = "លុបកញ្ចប់";
 
-            b.addEventListener("click", () => {
-                byId("delivery-gmail").textContent = d.gmail || "";
-                byId("delivery-password").textContent =
-                    d.package_password || "";
-                byId("delivery-code").textContent =
-                    d.code_8_digits || "";
+            b.addEventListener("click", async () => {
+                const confirmed = window.confirm(
+                    "តើអ្នកប្រាកដថាចង់លាក់កញ្ចប់នេះចេញពីប្រវត្តិការទិញរបស់អ្នកមែនទេ?\n\nទិន្នន័យដើមនឹងមិនត្រូវបានលុបទេ ហើយ Admin នៅតែអាចមើលឃើញ។"
+                );
+                if (!confirmed) return;
 
-                byId("delivery-message").textContent =
-                    "ព័ត៌មានពីប្រវត្តិការទិញរបស់អ្នក។";
+                const credentials = getCustomerCredentials();
+                if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret || "")) {
+                    showHistoryMessage("មិនមាន Device Secret ត្រឹមត្រូវទេ។ សូមស្ដារគណនីជាមុនសិន។");
+                    return;
+                }
 
-                byId("delivery-box").style.display = "block";
+                b.disabled = true;
+                b.textContent = "កំពុងលាក់...";
 
-                closeHistoryModal();
+                try {
+                    const { data, error } = await supabaseClient.functions.invoke(
+                        "snv-purchase-history",
+                        {
+                            body: {
+                                action: "hide",
+                                device_secret: credentials.deviceSecret,
+                                purchase_id: p.id
+                            }
+                        }
+                    );
 
-                byId("delivery-box").scrollIntoView({
-                    behavior: "smooth",
-                    block: "center"
-                });
+                    if (error) throw new Error(error.message || "Hide request failed");
+                    if (!data || data.success !== true) {
+                        throw new Error(data?.error || "មិនអាចលាក់កញ្ចប់បានទេ។");
+                    }
+
+                    item.remove();
+                    const remainingItems = list.querySelectorAll(".history-item");
+                    showHistoryMessage(
+                        remainingItems.length
+                            ? "បានលាក់កញ្ចប់នេះចេញពីប្រវត្តិរបស់អ្នកហើយ។ Admin នៅតែអាចមើលឃើញ។"
+                            : "បានលាក់កញ្ចប់នេះហើយ។ មិនមានប្រវត្តិការទិញផ្សេងទៀតទេ។"
+                    );
+                } catch (error) {
+                    console.error("Hide purchase:", error);
+                    showHistoryMessage("មិនអាចលាក់កញ្ចប់បានទេ៖ " + (error.message || "សូមព្យាយាមម្ដងទៀត។"));
+                    b.disabled = false;
+                    b.textContent = "លុបកញ្ចប់";
+                }
             });
 
             item.appendChild(b);
