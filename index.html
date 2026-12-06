@@ -662,11 +662,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .history-item-title{color:#aeb7ff;font-weight:bold;margin-bottom:7px}  
 .history-item-line{color:#c5cce0;font-size:12px;margin:5px 0}  
 .history-item-status{color:#62e6a5;font-weight:bold}  
-.history-item button{
-    margin-top:8px;
-    background:#e53935;
-    color:#ffffff;
-}  
+.history-item button{margin-top:8px}  
 .notice{background:#282b3d;border:1px solid #515a78;color:#d5dcf5;border-radius:10px;padding:12px;margin-top:18px;font-size:13px;line-height:1.6}  
 .order-box{display:none;background:#1b2030;border:1px solid #6558e8;border-radius:13px;padding:15px;margin-top:18px;overflow-wrap:anywhere}  
 .order-box h3{margin-top:0;color:#9eabff;text-align:center}  
@@ -2161,6 +2157,23 @@ function renderPurchaseHistory(purchases){
         status.textContent = "PAID ✓";
 
         item.append(title, receipt, price, date, status);
+
+        // Show the completion message written by Admin for this Top Up order.
+        if (p.purchase_type === "topup" &&
+            typeof p.admin_message === "string" &&
+            p.admin_message.trim()) {
+            const adminMessage = document.createElement("div");
+            adminMessage.className = "history-item-line";
+            adminMessage.style.marginTop = "10px";
+            adminMessage.style.padding = "10px";
+            adminMessage.style.borderRadius = "10px";
+            adminMessage.style.background = "rgba(40, 190, 120, 0.12)";
+            adminMessage.style.border = "1px solid rgba(98, 230, 165, 0.45)";
+            adminMessage.style.color = "#62e6a5";
+            adminMessage.style.whiteSpace = "pre-wrap";
+            adminMessage.textContent = "សារពី SNV៖ " + p.admin_message;
+            item.appendChild(adminMessage);
+        }
 
         if(p.delivery){
             const d = p.delivery;
