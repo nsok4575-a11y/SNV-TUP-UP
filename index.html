@@ -17,7 +17,8 @@ const EXTRA_CATEGORIES = [
 ];
 const EXTRA_PENDING_KEY="snv_extra_pending_purchase_v1";  
 localStorage.removeItem(EXTRA_PENDING_KEY);
-let extraProducts=[],extraSelectedProduct=null,extraActiveCategory="RECOMMENDED";  
+let extraProducts=[],extraSelectedProduct=null,extraActiveCategory="RECOMMENDED";
+let extraCatalogReadyPromise = null;  
 let extraPurchaseId=null,extraExpiry=null,extraVerifyTimer=null,extraCountdownTimer=null;  
 let extraChecking=false,extraPaid=false,extraCreating=false,extraVerifyStarted=0;  function byId(id){return document.getElementById(id)}
 
@@ -2125,6 +2126,31 @@ function renderPurchaseHistory(purchases){
         const item = document.createElement("div");
         item.className = "history-item";
 
+        // Show the exact package image for this Top Up purchase.
+        if (p.purchase_type === "topup" && p.catalog_id) {
+            const product = extraProducts.find(x =>
+                String(x.id) === String(p.catalog_id)
+            );
+            if (product) {
+                const imageUrls = extraImages(product);
+                if (imageUrls.length) {
+                    const packageImage = document.createElement("img");
+                    packageImage.src = imageUrls[0];
+                    packageImage.alt = product.title || p.item_title || "Package";
+                    packageImage.loading = "lazy";
+                    packageImage.style.display = "block";
+                    packageImage.style.width = "100%";
+                    packageImage.style.maxWidth = "220px";
+                    packageImage.style.maxHeight = "180px";
+                    packageImage.style.objectFit = "contain";
+                    packageImage.style.margin = "0 auto 12px";
+                    packageImage.style.borderRadius = "12px";
+                    packageImage.onerror = () => { packageImage.style.display = "none"; };
+                    item.appendChild(packageImage);
+                }
+            }
+        }
+
         const title = document.createElement("div");
         title.className = "history-item-title";
         title.textContent =
@@ -2248,6 +2274,9 @@ function renderPurchaseHistory(purchases){
     });
 }
 async function loadPurchaseHistory(){  
+ if (extraCatalogReadyPromise) {
+  try { await extraCatalogReadyPromise; } catch (catalogError) { console.warn("Package image catalog:", catalogError); }
+ }
  const c=getCustomerCredentials();  
  if(!c.deviceSecret){  
   showHistoryMessage("មិនមាន Device Secret ទេ។ សូមប្រើ Recovery PIN ដើម្បីស្ដារគណនី។");  
@@ -2600,11 +2629,11 @@ document.addEventListener("keydown",e=>{
 
     loadProducts();
     restorePendingPurchase();
-    const extraCatalogReady = extraLoadProducts();
+    extraCatalogReadyPromise = extraLoadProducts();
     extraRestorePending();
 
     // ពិនិត្យសំណើកែព័ត៌មានរបស់អតិថិជនដោយស្វ័យប្រវត្តិ
-    Promise.resolve(extraCatalogReady).finally(() => {
+    Promise.resolve(extraCatalogReadyPromise).finally(() => {
         startCorrectionPolling();
     });
 
