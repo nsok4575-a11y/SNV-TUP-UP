@@ -790,6 +790,13 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 .correction-message{font-size:13px;line-height:1.5;margin:9px 0;white-space:pre-wrap}
 .correction-submit{background:linear-gradient(135deg,#16a36a,#087747);margin-top:8px;padding:13px;font-size:15px}
 .correction-close{background:#303950}
+.completion-modal-content{max-width:480px;text-align:center}
+.completion-order-image{display:block;width:100%;max-width:260px;max-height:220px;object-fit:contain;background:#101827;border:1px solid #454d68;border-radius:12px;margin:12px auto}
+.completion-message{background:rgba(40,190,120,.12);border:1px solid rgba(98,230,165,.5);border-radius:10px;padding:13px;color:#62e6a5;font-size:14px;line-height:1.7;white-space:pre-wrap;margin:14px 0}
+.completion-close{background:linear-gradient(135deg,#16a36a,#087747);width:100%;padding:12px;font-size:15px}
+.completion-order-title{font-weight:bold;color:#e7ecfa;font-size:16px;margin:8px 0}
+.completion-order-receipt{font-size:12px;color:#aeb7c9}
+
 </style>  </head>  
 <body>  
 <main class="container">  
@@ -905,6 +912,19 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
   <div id="correction-fields" class="correction-fields"></div>
   <div id="correction-message" class="correction-message"></div>
   <button type="button" id="correction-submit" class="correction-submit">បញ្ជូនព័ត៌មានកែតម្រូវ</button>
+ </div>
+</div>
+<div class="modal" id="completion-modal">
+ <div class="modal-content completion-modal-content">
+  <div class="modal-header">
+   <h3>កញ្ចប់របស់អ្នករួចរាល់ហើយ!</h3>
+   <button type="button" class="close-modal" id="completion-close-x">×</button>
+  </div>
+  <img id="completion-order-image" class="completion-order-image" alt="រូបភាពកញ្ចប់ដែលបានទិញ">
+  <div id="completion-order-title" class="completion-order-title"></div>
+  <div id="completion-order-receipt" class="completion-order-receipt"></div>
+  <div id="completion-message" class="completion-message"></div>
+  <button type="button" id="completion-close" class="completion-close">យល់ព្រម</button>
  </div>
 </div>
 <div class="modal" id="history-modal">  
@@ -2126,31 +2146,6 @@ function renderPurchaseHistory(purchases){
         const item = document.createElement("div");
         item.className = "history-item";
 
-        // Show the exact package image for this Top Up purchase.
-        if (p.purchase_type === "topup" && p.catalog_id) {
-            const product = extraProducts.find(x =>
-                String(x.id) === String(p.catalog_id)
-            );
-            if (product) {
-                const imageUrls = extraImages(product);
-                if (imageUrls.length) {
-                    const packageImage = document.createElement("img");
-                    packageImage.src = imageUrls[0];
-                    packageImage.alt = product.title || p.item_title || "Package";
-                    packageImage.loading = "lazy";
-                    packageImage.style.display = "block";
-                    packageImage.style.width = "100%";
-                    packageImage.style.maxWidth = "220px";
-                    packageImage.style.maxHeight = "180px";
-                    packageImage.style.objectFit = "contain";
-                    packageImage.style.margin = "0 auto 12px";
-                    packageImage.style.borderRadius = "12px";
-                    packageImage.onerror = () => { packageImage.style.display = "none"; };
-                    item.appendChild(packageImage);
-                }
-            }
-        }
-
         const title = document.createElement("div");
         title.className = "history-item-title";
         title.textContent =
@@ -2183,23 +2178,6 @@ function renderPurchaseHistory(purchases){
         status.textContent = "PAID ✓";
 
         item.append(title, receipt, price, date, status);
-
-        // Show the completion message written by Admin for this Top Up order.
-        if (p.purchase_type === "topup" &&
-            typeof p.admin_message === "string" &&
-            p.admin_message.trim()) {
-            const adminMessage = document.createElement("div");
-            adminMessage.className = "history-item-line";
-            adminMessage.style.marginTop = "10px";
-            adminMessage.style.padding = "10px";
-            adminMessage.style.borderRadius = "10px";
-            adminMessage.style.background = "rgba(40, 190, 120, 0.12)";
-            adminMessage.style.border = "1px solid rgba(98, 230, 165, 0.45)";
-            adminMessage.style.color = "#62e6a5";
-            adminMessage.style.whiteSpace = "pre-wrap";
-            adminMessage.textContent = "សារពី SNV៖ " + p.admin_message;
-            item.appendChild(adminMessage);
-        }
 
         if(p.delivery){
             const d = p.delivery;
@@ -2314,6 +2292,85 @@ let correctionSubmitting = false;
 let activeCorrection = null;
 let activeCorrectionKey = "";
 let dismissedCorrectionKey = "";
+const COMPLETION_POLL_INTERVAL_MS = 7000;
+const COMPLETION_SEEN_KEY = "snv_seen_completion_v1";
+let completionPollTimer = null;
+let completionPollBusy = false;
+let activeCompletionId = "";
+
+function getSeenCompletionIds() {
+    try {
+        const value = JSON.parse(localStorage.getItem(COMPLETION_SEEN_KEY) || "[]");
+        return Array.isArray(value) ? value.map(String) : [];
+    } catch (_) { return []; }
+}
+
+function closeCompletionModal(markSeen) {
+    if (markSeen && activeCompletionId) {
+        const seen = getSeenCompletionIds();
+        if (!seen.includes(activeCompletionId)) seen.push(activeCompletionId);
+        try { localStorage.setItem(COMPLETION_SEEN_KEY, JSON.stringify(seen.slice(-200))); } catch (_) {}
+    }
+    byId("completion-modal").classList.remove("show");
+    activeCompletionId = "";
+    if (!document.querySelector(".modal.show")) document.body.style.overflow = "";
+}
+
+function renderCustomerCompletion(purchase) {
+    if (!purchase || !purchase.id || typeof purchase.admin_message !== "string" || !purchase.admin_message.trim()) return;
+    const id = String(purchase.id);
+    if (getSeenCompletionIds().includes(id)) return;
+    if (document.querySelector(".modal.show")) return;
+
+    const product = extraProducts.find(x => String(x.id) === String(purchase.catalog_id));
+    const image = byId("completion-order-image");
+    image.removeAttribute("src");
+    image.style.display = "none";
+    if (product) {
+        const urls = extraImages(product);
+        if (urls.length) {
+            image.src = urls[0];
+            image.alt = product.title || purchase.item_title || "Package";
+            image.style.display = "block";
+            image.onerror = () => { image.style.display = "none"; };
+        }
+    }
+    byId("completion-order-title").textContent = "កញ្ចប់៖ " + (purchase.item_title || (product && product.title) || "Package");
+    byId("completion-order-receipt").textContent = "លេខបញ្ជាទិញ៖ " + (purchase.receipt_code || "-");
+    byId("completion-message").textContent = purchase.admin_message.trim();
+    activeCompletionId = id;
+    byId("completion-modal").classList.add("show");
+    document.body.style.overflow = "hidden";
+}
+
+async function pollPendingCompletions() {
+    if (completionPollBusy || document.hidden || document.querySelector(".modal.show")) return;
+    const credentials = getCustomerCredentials();
+    if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret || "")) return;
+    completionPollBusy = true;
+    try {
+        const { data, error } = await supabaseClient.functions.invoke("snv-purchase-history", {
+            body: { action: "history", device_secret: credentials.deviceSecret }
+        });
+        if (error) throw error;
+        if (!data || data.success !== true) throw new Error(data && data.error ? data.error : "Completion check failed");
+        const seen = new Set(getSeenCompletionIds());
+        const pending = (Array.isArray(data.purchases) ? data.purchases : []).find(p =>
+            p && p.purchase_type === "topup" && p.payment_status === "paid" &&
+            typeof p.admin_message === "string" && p.admin_message.trim() &&
+            !seen.has(String(p.id))
+        );
+        if (pending) renderCustomerCompletion(pending);
+    } catch (error) {
+        console.warn("Completion popup polling:", error);
+    } finally { completionPollBusy = false; }
+}
+
+function startCompletionPolling() {
+    if (completionPollTimer) clearInterval(completionPollTimer);
+    pollPendingCompletions();
+    completionPollTimer = setInterval(pollPendingCompletions, COMPLETION_POLL_INTERVAL_MS);
+}
 
 function correctionKeyFor(purchase) {
     const c = purchase && purchase.correction;
@@ -2605,6 +2662,9 @@ byId("recover-history").addEventListener("click",recoverPurchaseHistory);
 byId("correction-close").addEventListener("click",()=>closeCorrectionModal(true));
 byId("correction-submit").addEventListener("click",submitCustomerCorrection);
 byId("correction-modal").addEventListener("click",e=>{if(e.target===byId("correction-modal"))closeCorrectionModal(true)});  
+byId("completion-close").addEventListener("click",()=>closeCompletionModal(true));
+byId("completion-close-x").addEventListener("click",()=>closeCompletionModal(true));
+byId("completion-modal").addEventListener("click",e=>{if(e.target===byId("completion-modal"))closeCompletionModal(true)});
 byId("copy-pin").addEventListener("click",async()=>{  
  const pin=byId("saved-pin").textContent;  
  if(!/^\d{8,12}$/.test(pin)){  
@@ -2635,6 +2695,7 @@ document.addEventListener("keydown",e=>{
     // ពិនិត្យសំណើកែព័ត៌មានរបស់អតិថិជនដោយស្វ័យប្រវត្តិ
     Promise.resolve(extraCatalogReadyPromise).finally(() => {
         startCorrectionPolling();
+        startCompletionPolling();
     });
 
     // ផ្ទុក EVENT និងចាប់ផ្ដើមរាប់ម៉ោង
