@@ -215,7 +215,6 @@ if(extraCountdownTimer)clearInterval(extraCountdownTimer);
 extraVerifyTimer=null;
 extraCountdownTimer=null;
 }
-
 function extraStartCountdown(){
     if(extraCountdownTimer){
         clearInterval(extraCountdownTimer);
@@ -247,8 +246,7 @@ function extraStartCountdown(){
             // ផ្ទៀងផ្ទាត់ចុងក្រោយក្រោយផុតកំណត់
             await extraVerify();
 
-            // រក្សាផ្ទាំងទូទាត់ឱ្យនៅបង្ហាញ
-            byId("extra-payment-box").style.display = "block";
+            byId("extra-payment-box").style.display = "none";
         }
     };
 
@@ -256,7 +254,6 @@ function extraStartCountdown(){
 
     extraCountdownTimer = setInterval(tick,1000);
 }
-
 async function extraVerify(){
     if(!extraPurchaseId || extraChecking || extraPaid){
         return null;
@@ -371,188 +368,125 @@ function extraStartVerify(id,expiry){
         extraScheduleVerify();
     });
 }
-
 async function extraCreatePayment(){
-    if(extraCreating || !extraSelectedProduct) return;
+if(extraCreating||!extraSelectedProduct)return;
+const uid=byId("extra-game-uid").value.trim();
+const email=byId("extra-game-email").value.trim();
+if(!uid||!email){
+extraMsg("សូមបំពេញ Game UID និង Game Email ជាមុនសិន។");
+return;
+}
+if(!/^[^\s@]+@[^\s@]+.[^\s@]+$/.test(email)){
+extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
+return;
+}
+const old = extraGetPending();
 
-    const uid = byId("extra-game-uid").value.trim();
-    const email = byId("extra-game-email").value.trim();
+if(old?.purchaseId && old.status !== "paid"){
 
-    if(!uid || !email){
-        extraMsg("សូមបំពេញ Game UID និង Game Email ជាមុនសិន។");
+    const expiry = old.expiresAt
+        ? new Date(old.expiresAt).getTime()
+        : NaN;
+
+    if(!Number.isFinite(expiry)){
+        extraMsg("មិនអាចផ្ទៀងផ្ទាត់ពេលផុតកំណត់នៃការបញ្ជាទិញចាស់បានទេ។");
         return;
     }
 
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-        extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
+    if(Date.now() < expiry){
+        extraMsg("ការបញ្ជាទិញចាស់មិនទាន់ផុតកំណត់ទេ។");
         return;
     }
-
-    const old = extraGetPending();
-
-    if(old?.purchaseId && old.status !== "paid"){
-        const expiry = old.expiresAt
-            ? new Date(old.expiresAt).getTime()
-            : NaN;
-
-        if(!Number.isFinite(expiry)){
-            extraMsg("មិនអាចផ្ទៀងផ្ទាត់ពេលផុតកំណត់នៃការបញ្ជាទិញចាស់បានទេ។");
-            return;
-        }
-
-        if(Date.now() < expiry){
-            extraMsg("ការបញ្ជាទិញចាស់មិនទាន់ផុតកំណត់ទេ។");
-            return;
-        }
-
-        try{
-            const {data,error} =
-                await supabaseClient.functions.invoke(
-                    "snv-extra-verify",
-                    {
-                        body:{
-                            purchase_id:old.purchaseId
-                        }
-                    }
-                );
-
-            if(error) throw error;
-
-            if(data?.success && data?.paid === true){
-                old.status = "paid";
-                extraSavePending(old);
-                extraMsg("ការបញ្ជាទិញចាស់បានទូទាត់រួចហើយ។");
-                return;
-            }
-
-            if(data?.success && data?.paid === false){
-                localStorage.removeItem(EXTRA_PENDING_KEY);
-            }else{
-                extraMsg("Server មិនទាន់អាចបញ្ជាក់ស្ថានភាពការទូទាត់ចាស់បានទេ។");
-                return;
-            }
-
-        }catch(e){
-            console.warn("Old purchase verification:",e);
-            extraMsg("មិនអាចផ្ទៀងផ្ទាត់ការបញ្ជាទិញចាស់បានទេ។ សូមសាកម្ដងទៀត។");
-            return;
-        }
-    }
-
-    extraCreating = true;
-    byId("extra-confirm-buy").disabled = true;
-    byId("extra-confirm-buy").textContent = "កំពុងបង្កើត...";
 
     try{
-        const c = getOrCreateCustomerCredentials();
-
-        const body = {
-            product_id:extraSelectedProduct.id,
-            game_uid:uid,
-            game_email:email,
-            game_case_id:byId("extra-game-case").value.trim(),
-            game_reference_code:byId("extra-game-reference").value.trim(),
-            device_secret:c.deviceSecret,
-            history_pin:c.historyPin
-        };
-
         const {data,error} =
             await supabaseClient.functions.invoke(
-                "snv-extra-create",
-                {body}
+                "snv-extra-verify",
+                {
+                    body:{
+                        purchase_id:old.purchaseId
+                    }
+                }
             );
 
         if(error) throw error;
 
-        if(!data?.success || !data.purchase || !data.payment?.qr){
-            throw new Error(data?.error || "ទិន្នន័យ KHQR មិនត្រឹមត្រូវទេ។");
+        if(data?.success && data?.paid === true){
+            old.status = "paid";
+            extraSavePending(old);
+
+            extraMsg("ការបញ្ជាទិញចាស់បានទូទាត់រួចហើយ។");
+            return;
         }
 
-        const p = data.purchase;
-        const pay = data.payment;
-
-        if(!p.id){
-            throw new Error("Server មិនបានផ្ញើ purchase ID មកទេ។");
+        if(data?.success && data?.paid === false){
+            localStorage.removeItem(EXTRA_PENDING_KEY);
+        }else{
+            extraMsg("Server មិនទាន់អាចបញ្ជាក់ស្ថានភាពការទូទាត់ចាស់បានទេ។");
+            return;
         }
-
-        saveCustomerCredentials(c.deviceSecret,c.historyPin);
-        byId("saved-pin").textContent = c.historyPin;
-
-        extraPurchaseId = p.id;
-
-        byId("extra-receipt").textContent = p.receipt_code || "-";
-        byId("extra-order-product").textContent =
-            p.product_name || extraSelectedProduct.title;
-
-        byId("extra-order-amount").textContent =
-            Number(p.amount).toFixed(2) + " " + (p.currency || "USD");
-
-        byId("extra-order-status").textContent =
-            p.payment_status || "awaiting_payment";
-
-        byId("extra-order-status").className = "";
-        byId("extra-qrcode").innerHTML = "";
-
-        new QRCode(byId("extra-qrcode"),{
-            text:pay.qr,
-            width:230,
-            height:230,
-            correctLevel:QRCode.CorrectLevel.L
-        });
-
-        byId("extra-qr-area").style.display = "block";
-        byId("extra-done-button").style.display = "none";
-
-        byId("extra-payment-note").textContent =
-            "សូមស្កេន KHQR។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ដោយស្វ័យប្រវត្តិ។";
-
-        byId("extra-game-info").textContent =
-            "Game UID: " + uid + " | Game Email: " + email;
-
-        byId("extra-payment-box").style.display = "block";
-
-        extraCloseBuy();
-
-        const expiry = pay.expires_at ||
-            new Date(
-                Date.now() + Number(pay.expires_in_seconds || 150) * 1000
-            ).toISOString();
-
-        extraSavePending({
-            purchaseId:p.id,
-            receiptCode:p.receipt_code || "",
-            productName:p.product_name || extraSelectedProduct.title,
-            amount:p.amount,
-            currency:p.currency || "USD",
-            expiresAt:expiry,
-            status:"awaiting_payment"
-        });
-
-        extraStartVerify(p.id,expiry);
-
-        byId("extra-payment-box").scrollIntoView({behavior:"smooth"});
-
-        let msg = "បានបង្កើត KHQR ដោយជោគជ័យ។";
-
-        if(c.isNew){
-            msg += " Recovery PIN របស់អ្នកគឺ " +
-                c.historyPin +
-                "។ សូមរក្សាទុក PIN នេះ។";
-        }
-
-        extraMsg(msg,"success");
 
     }catch(e){
-        console.error(e);
-        extraMsg("បង្កើត KHQR មិនបាន៖ " + (e.message || ""));
-
-    }finally{
-        extraCreating = false;
-        byId("extra-confirm-buy").disabled = false;
-        byId("extra-confirm-buy").textContent = "បង្កើត KHQR";
+        console.warn("Old purchase verification:",e);
+        extraMsg("មិនអាចផ្ទៀងផ្ទាត់ការបញ្ជាទិញចាស់បានទេ។ សូមសាកម្ដងទៀត។");
+        return;
     }
 }
-
+extraCreating=true;
+byId("extra-confirm-buy").disabled=true;
+byId("extra-confirm-buy").textContent="កំពុងបង្កើត...";
+try{
+const body={
+product_id:extraSelectedProduct.id,
+game_uid:uid,
+game_email:email,
+game_case_id:byId("extra-game-case").value.trim(),
+game_reference_code:byId("extra-game-reference").value.trim()
+};
+const {data,error}=await supabaseClient.functions.invoke("snv-extra-create",{body});
+if(error)throw error;
+if(!data?.success||!data.purchase||!data.payment?.qr){
+throw new Error(data?.error||"ទិន្នន័យ KHQR មិនត្រឹមត្រូវទេ។");
+}
+const p=data.purchase,pay=data.payment;
+extraPurchaseId=p.id;
+byId("extra-receipt").textContent=p.receipt_code||"-";
+byId("extra-order-product").textContent=p.product_name||extraSelectedProduct.title;
+byId("extra-order-amount").textContent=Number(p.amount).toFixed(2)+" "+(p.currency||"USD");
+byId("extra-order-status").textContent=p.payment_status||"awaiting_payment";
+byId("extra-order-status").className="";
+byId("extra-qrcode").innerHTML="";
+new QRCode(byId("extra-qrcode"),{
+text:pay.qr,width:230,height:230,correctLevel:QRCode.CorrectLevel.L
+});
+byId("extra-qr-area").style.display="block";
+byId("extra-done-button").style.display="none";
+byId("extra-payment-note").textContent="សូមស្កេន KHQR។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ដោយស្វ័យប្រវត្តិ។";
+byId("extra-game-info").textContent="Game UID: "+uid+" | Game Email: "+email;
+byId("extra-payment-box").style.display="block";
+extraCloseBuy();
+const expiry=pay.expires_at||new Date(Date.now()+Number(pay.expires_in_seconds||150)*1000).toISOString();
+extraSavePending({
+purchaseId:p.id,
+receiptCode:p.receipt_code||"",
+productName:p.product_name||extraSelectedProduct.title,
+amount:p.amount,
+currency:p.currency||"USD",
+expiresAt:expiry,
+status:"awaiting_payment"
+});
+extraStartVerify(p.id,expiry);
+byId("extra-payment-box").scrollIntoView({behavior:"smooth"});
+extraMsg("បានបង្កើត KHQR ដោយជោគជ័យ។","success");
+}catch(e){
+console.error(e);
+extraMsg("បង្កើត KHQR មិនបាន៖ "+(e.message||""));
+}finally{
+extraCreating=false;
+byId("extra-confirm-buy").disabled=false;
+byId("extra-confirm-buy").textContent="បង្កើត KHQR";
+}
+}
 function extraRestorePending(){
 const p=extraGetPending();
 if(!p?.purchaseId)return;
@@ -839,6 +773,22 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 .modal-header h3 {  
     color: #ffb35c;  
 }  
+
+/* Customer correction popup */
+.correction-modal-content{max-width:560px;max-height:88vh;overflow-y:auto}
+.correction-order-image{display:block;width:112px;height:112px;object-fit:contain;background:#101827;border:1px solid #454d68;border-radius:10px;margin:8px auto}
+.correction-order-summary{background:#101827;border:1px solid #454d68;border-radius:9px;padding:10px;margin:10px 0;color:#dce3f5;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.correction-fields{display:grid;grid-template-columns:1fr;gap:9px;margin:12px 0}
+.correction-field-row{background:#101827;border:1px solid #454d68;border-radius:9px;padding:10px}
+.correction-field-row.requested{border:2px solid #ff4545;background:#321c25}
+.correction-field-label{display:block;color:#c5cce0;font-size:12px;margin-bottom:6px}
+.correction-field-row.requested .correction-field-label{color:#ff7777;font-weight:bold}
+.correction-field-value{color:#e7ecfa;font-size:14px;overflow-wrap:anywhere}
+.correction-input{width:100%;padding:11px;background:#10131e;color:#fff;border:2px solid #ff4545;border-radius:8px;font-size:14px;box-sizing:border-box}
+.correction-hint{color:#ff9999;font-size:11px;margin-top:5px}
+.correction-message{font-size:13px;line-height:1.5;margin:9px 0;white-space:pre-wrap}
+.correction-submit{background:linear-gradient(135deg,#16a36a,#087747);margin-top:8px;padding:13px;font-size:15px}
+.correction-close{background:#303950}
 </style>  </head>  
 <body>  
 <main class="container">  
@@ -943,7 +893,20 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
   <button type="button" class="buy-button" id="modal-buy-button">បញ្ជាទិញ</button>  
   <div class="modal-note">ចុចប៊ូតុងមុន ឬបន្ទាប់ ដើម្បីមើលរូបភាពផ្សេងទៀត</div>  
  </div>  
-</div>  <div class="modal" id="history-modal">  
+</div>  <div class="modal" id="correction-modal">
+ <div class="modal-content correction-modal-content">
+  <div class="modal-header">
+   <h3>សំណើកែព័ត៌មានការបញ្ជាទិញ</h3>
+   <button type="button" class="close-modal correction-close" id="correction-close">×</button>
+  </div>
+  <p class="history-note" style="text-align:center">Admin ស្នើឱ្យអ្នកពិនិត្យ និងកែតែព័ត៌មានដែលមានស៊ុមពណ៌ក្រហម។</p>
+  <div id="correction-order-summary" class="correction-order-summary"></div>
+  <div id="correction-fields" class="correction-fields"></div>
+  <div id="correction-message" class="correction-message"></div>
+  <button type="button" id="correction-submit" class="correction-submit">បញ្ជូនព័ត៌មានកែតម្រូវ</button>
+ </div>
+</div>
+<div class="modal" id="history-modal">  
  <div class="modal-content">  
   <div class="modal-header">  
    <h3>ប្រវត្តិការទិញ និងការស្ដារ</h3>  
@@ -2262,6 +2225,249 @@ async function loadPurchaseHistory(){
   byId("load-history").disabled=false;  
  }  
 }  
+const CORRECTION_POLL_INTERVAL_MS = 5000;
+const CORRECTION_ALLOWED_FIELDS = [
+    "game_uid", "game_email", "game_case_id", "game_reference_code"
+];
+const CORRECTION_FIELD_LABELS = {
+    game_uid: "Game UID",
+    game_email: "Game Email",
+    game_case_id: "លេខសម្គាល់គណនី",
+    game_reference_code: "លេខកូដ 8 ខ្ទង់"
+};
+let correctionPollTimer = null;
+let correctionPollBusy = false;
+let correctionSubmitting = false;
+let activeCorrection = null;
+let activeCorrectionKey = "";
+let dismissedCorrectionKey = "";
+
+function correctionKeyFor(purchase) {
+    const c = purchase && purchase.correction;
+    if (!purchase || !c) return "";
+    return String(purchase.id || "") + "|" +
+        String(c.expires_at || "") + "|" +
+        (Array.isArray(c.requested_fields) ? c.requested_fields.join(",") : "");
+}
+
+function correctionSetMessage(message, type) {
+    const el = byId("correction-message");
+    el.textContent = message || "";
+    el.style.color = type === "success" ? "#62e6a5" :
+        type === "error" ? "#ff8585" : "#c5cce0";
+}
+
+function closeCorrectionModal(dismiss) {
+    if (dismiss && activeCorrectionKey) {
+        dismissedCorrectionKey = activeCorrectionKey;
+    }
+    byId("correction-modal").classList.remove("show");
+    if (!document.querySelector(".modal.show")) {
+        document.body.style.overflow = "";
+    }
+}
+
+function renderCustomerCorrection(purchase) {
+    const correction = purchase.correction;
+    const fields = correction.requested_fields;
+    if (!Array.isArray(fields) || !fields.length ||
+        !fields.every(f => CORRECTION_ALLOWED_FIELDS.includes(f)) ||
+        new Set(fields).size !== fields.length) return;
+
+    const key = correctionKeyFor(purchase);
+    if (!key || key === dismissedCorrectionKey) return;
+    if (key === activeCorrectionKey && byId("correction-modal").classList.contains("show")) {
+        return; // កុំបង្កើត input ថ្មីពេលអតិថិជនកំពុងវាយ
+    }
+
+    activeCorrection = purchase;
+    activeCorrectionKey = key;
+    correctionSubmitting = false;
+
+    const summary = byId("correction-order-summary");
+    summary.innerHTML = "";
+
+    const product = extraProducts.find(x =>
+        String(x.id) === String(purchase.catalog_id)
+    );
+    if (product) {
+        const urls = extraImages(product);
+        if (urls.length) {
+            const img = document.createElement("img");
+            img.className = "correction-order-image";
+            img.alt = product.title || "Package";
+            img.src = urls[0];
+            img.onerror = () => { img.style.display = "none"; };
+            summary.appendChild(img);
+        }
+    }
+
+    const title = document.createElement("div");
+    title.textContent = "កញ្ចប់៖ " + (purchase.item_title || "Package");
+    const receipt = document.createElement("div");
+    receipt.textContent = "លេខបញ្ជាទិញ៖ " + (purchase.receipt_code || "-");
+    const amount = document.createElement("div");
+    const n = Number(purchase.total ?? purchase.amount);
+    amount.textContent = "តម្លៃ៖ " + (Number.isFinite(n)
+        ? n.toFixed(2) + " " + (purchase.currency || "USD") : "-");
+    const paid = document.createElement("div");
+    paid.textContent = "ស្ថានភាព៖ PAID ✓";
+    paid.style.color = "#62e6a5";
+    summary.append(title, receipt, amount, paid);
+
+    const holder = byId("correction-fields");
+    holder.innerHTML = "";
+    CORRECTION_ALLOWED_FIELDS.forEach(field => {
+        const row = document.createElement("div");
+        row.className = "correction-field-row" +
+            (fields.includes(field) ? " requested" : "");
+        const label = document.createElement("label");
+        label.className = "correction-field-label";
+        label.textContent = CORRECTION_FIELD_LABELS[field] +
+            (fields.includes(field) ? " • ត្រូវកែ" : "");
+        row.appendChild(label);
+
+        const current = (correction.current_values &&
+            correction.current_values[field] != null)
+            ? correction.current_values[field]
+            : (purchase[field] || "");
+
+        if (fields.includes(field)) {
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = "correction-input";
+            input.id = "correction-field-" + field;
+            input.autocomplete = "off";
+            input.value = String(current);
+            input.placeholder = "បញ្ចូលព័ត៌មានត្រឹមត្រូវ";
+            label.htmlFor = input.id;
+            row.appendChild(input);
+            const hint = document.createElement("div");
+            hint.className = "correction-hint";
+            hint.textContent = "សូមកែតែព័ត៌មាននេះតាមការស្នើរបស់ Admin";
+            row.appendChild(hint);
+        } else {
+            const value = document.createElement("div");
+            value.className = "correction-field-value";
+            value.textContent = String(current || "-");
+            row.appendChild(value);
+        }
+        holder.appendChild(row);
+    });
+
+    correctionSetMessage("", "info");
+    byId("correction-submit").disabled = false;
+    byId("correction-submit").textContent = "បញ្ជូនព័ត៌មានកែតម្រូវ";
+    byId("correction-modal").classList.add("show");
+    document.body.style.overflow = "hidden";
+}
+
+async function pollPendingCorrections() {
+    if (correctionPollBusy) return;
+    const credentials = getCustomerCredentials();
+    if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret)) return;
+    if (document.hidden) return;
+
+    correctionPollBusy = true;
+    try {
+        const { data, error } = await supabaseClient.functions.invoke(
+            "snv-purchase-history",
+            { body: { action: "history", device_secret: credentials.deviceSecret } }
+        );
+        if (error) throw error;
+        if (!data || data.success !== true) throw new Error(data?.error || "History check failed");
+
+        const purchases = Array.isArray(data.purchases) ? data.purchases : [];
+        const pending = purchases.find(p => {
+            if (!p || p.payment_status !== "paid" || !p.correction) return false;
+            const expiry = Date.parse(p.correction.expires_at || "");
+            return Number.isFinite(expiry) && expiry > Date.now() &&
+                correctionKeyFor(p) !== dismissedCorrectionKey;
+        });
+
+        if (pending) {
+            renderCustomerCorrection(pending);
+        } else if (activeCorrectionKey && byId("correction-modal").classList.contains("show")) {
+            // សំណើត្រូវបានបញ្ចប់ ឬផុតកំណត់នៅលើឧបករណ៍ផ្សេង
+            closeCorrectionModal(false);
+            activeCorrection = null;
+            activeCorrectionKey = "";
+        }
+    } catch (error) {
+        console.warn("Correction polling:", error);
+    } finally {
+        correctionPollBusy = false;
+    }
+}
+
+function startCorrectionPolling() {
+    if (correctionPollTimer) clearInterval(correctionPollTimer);
+    pollPendingCorrections();
+    correctionPollTimer = setInterval(pollPendingCorrections, CORRECTION_POLL_INTERVAL_MS);
+}
+
+async function submitCustomerCorrection() {
+    if (correctionSubmitting || !activeCorrection) return;
+    const credentials = getCustomerCredentials();
+    if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret)) {
+        correctionSetMessage("មិនអាចផ្ទៀងផ្ទាត់អតិថិជនបានទេ។ សូមចូលប្រើឧបករណ៍ដែលធ្លាប់ធ្វើការបញ្ជាទិញ។", "error");
+        return;
+    }
+
+    const requested = activeCorrection.correction.requested_fields;
+    const values = {};
+    for (const field of requested) {
+        const input = byId("correction-field-" + field);
+        const value = input ? input.value.trim() : "";
+        if (!value) {
+            correctionSetMessage("សូមបំពេញ " + CORRECTION_FIELD_LABELS[field] + " ជាមុនសិន។", "error");
+            if (input) input.focus();
+            return;
+        }
+        values[field] = value;
+    }
+
+    correctionSubmitting = true;
+    byId("correction-submit").disabled = true;
+    byId("correction-submit").textContent = "កំពុងបញ្ជូន...";
+    correctionSetMessage("កំពុងរក្សាទុកព័ត៌មានកែតម្រូវ...", "info");
+
+    try {
+        const { data, error } = await supabaseClient.functions.invoke(
+            "snv-extra-submit-correction",
+            {
+                body: {
+                    action: "customer-submit",
+                    device_secret: credentials.deviceSecret,
+                    purchase_id: activeCorrection.id,
+                    values
+                }
+            }
+        );
+        if (error) throw new Error(error.message || "Correction submit failed");
+        if (!data || data.success !== true) {
+            throw new Error(data?.error || "មិនអាចរក្សាទុកព័ត៌មានបានទេ។");
+        }
+
+        correctionSetMessage("បានកែព័ត៌មានជោគជ័យ! ការទូទាត់របស់អ្នកនៅតែ PAID។", "success");
+        dismissedCorrectionKey = activeCorrectionKey;
+        setTimeout(() => {
+            closeCorrectionModal(false);
+            activeCorrection = null;
+            activeCorrectionKey = "";
+            dismissedCorrectionKey = "";
+            pollPendingCorrections();
+        }, 900);
+    } catch (error) {
+        console.error("Customer correction submit:", error);
+        correctionSetMessage(error.message || "មានបញ្ហាក្នុងការរក្សាទុកព័ត៌មាន។", "error");
+    } finally {
+        correctionSubmitting = false;
+        byId("correction-submit").disabled = false;
+        byId("correction-submit").textContent = "បញ្ជូនព័ត៌មានកែតម្រូវ";
+    }
+}
+
 async function recoverPurchaseHistory(){  
  const pin=byId("recovery-pin-input").value.trim();  
  if(!/^\d{8,12}$/.test(pin)){  
@@ -2322,7 +2528,10 @@ byId("history-modal").addEventListener("click",e=>{
  if(e.target===byId("history-modal"))closeHistoryModal();  
 });  
 byId("load-history").addEventListener("click",loadPurchaseHistory);  
-byId("recover-history").addEventListener("click",recoverPurchaseHistory);  
+byId("recover-history").addEventListener("click",recoverPurchaseHistory);
+byId("correction-close").addEventListener("click",()=>closeCorrectionModal(true));
+byId("correction-submit").addEventListener("click",submitCustomerCorrection);
+byId("correction-modal").addEventListener("click",e=>{if(e.target===byId("correction-modal"))closeCorrectionModal(true)});  
 byId("copy-pin").addEventListener("click",async()=>{  
  const pin=byId("saved-pin").textContent;  
  if(!/^\d{8,12}$/.test(pin)){  
@@ -2347,8 +2556,13 @@ document.addEventListener("keydown",e=>{
 
     loadProducts();
     restorePendingPurchase();
-    extraLoadProducts();
+    const extraCatalogReady = extraLoadProducts();
     extraRestorePending();
+
+    // ពិនិត្យសំណើកែព័ត៌មានរបស់អតិថិជនដោយស្វ័យប្រវត្តិ
+    Promise.resolve(extraCatalogReady).finally(() => {
+        startCorrectionPolling();
+    });
 
     // ផ្ទុក EVENT និងចាប់ផ្ដើមរាប់ម៉ោង
     loadSnvEvents();
