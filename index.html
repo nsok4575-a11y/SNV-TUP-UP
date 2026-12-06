@@ -215,6 +215,7 @@ if(extraCountdownTimer)clearInterval(extraCountdownTimer);
 extraVerifyTimer=null;
 extraCountdownTimer=null;
 }
+
 function extraStartCountdown(){
     if(extraCountdownTimer){
         clearInterval(extraCountdownTimer);
@@ -246,7 +247,8 @@ function extraStartCountdown(){
             // ផ្ទៀងផ្ទាត់ចុងក្រោយក្រោយផុតកំណត់
             await extraVerify();
 
-            byId("extra-payment-box").style.display = "none";
+            // រក្សាផ្ទាំងទូទាត់ឱ្យនៅបង្ហាញ
+            byId("extra-payment-box").style.display = "block";
         }
     };
 
@@ -254,6 +256,7 @@ function extraStartCountdown(){
 
     extraCountdownTimer = setInterval(tick,1000);
 }
+
 async function extraVerify(){
     if(!extraPurchaseId || extraChecking || extraPaid){
         return null;
