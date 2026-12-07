@@ -437,17 +437,48 @@ extraCreating=true;
 byId("extra-confirm-buy").disabled=true;
 byId("extra-confirm-buy").textContent="កំពុងបង្កើត...";
 try{
+const credentials = getOrCreateCustomerCredentials();
+
+if(credentials.isNew){
+    saveCustomerCredentials(
+        credentials.deviceSecret,
+        credentials.historyPin
+    );
+}
+
 const body={
-product_id:extraSelectedProduct.id,
-game_uid:uid,
-game_email:email,
-game_case_id:byId("extra-game-case").value.trim(),
-game_reference_code:byId("extra-game-reference").value.trim()
+    product_id:extraSelectedProduct.id,
+    game_uid:uid,
+    game_email:email,
+    game_case_id:byId("extra-game-case").value.trim(),
+    game_reference_code:byId("extra-game-reference").value.trim(),
+    device_secret:credentials.deviceSecret,
+    history_pin:credentials.historyPin
 };
-const {data,error}=await supabaseClient.functions.invoke("snv-extra-create",{body});
-if(error)throw error;
-if(!data?.success||!data.purchase||!data.payment?.qr){
-throw new Error(data?.error||"ទិន្នន័យ KHQR មិនត្រឹមត្រូវទេ។");
+const {data,error}=await supabaseClient.functions.invoke(
+  "snv-extra-create",
+  {body}
+);
+
+if(error){
+  let details = "";
+
+  try {
+    if(error.context){
+      details = await error.context.clone().text();
+    }
+  } catch(e) {
+    details = "";
+  }
+
+  console.error("KHQR ERROR:", {
+    message: error.message,
+    details: details
+  });
+
+  throw new Error(
+    details || error.message || "មិនអាចភ្ជាប់ទៅ Server បានទេ"
+  );
 }
 const p=data.purchase,pay=data.payment;
 extraPurchaseId=p.id;
