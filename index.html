@@ -1306,12 +1306,9 @@ async function loadProducts(){
 
         if(error) throw error;
 
-        // បង្ហាញកញ្ចប់ដែលនៅមាន និងកញ្ចប់ដែលលក់អស់។
-        // កញ្ចប់ដែល Admin បិទដោយមិនមែនជាកញ្ចប់លក់អស់ នឹងនៅតែលាក់ដដែល។
-        const visibleProducts = (data || []).filter(p =>
-            String(p.available).toLowerCase() === "true" ||
-            String(p.is_sold).toLowerCase() === "true"
-        );
+        // បង្ហាញកញ្ចប់ទាំងអស់ដែលមានក្នុង snv_catalog។
+        // កញ្ចប់ដែល available=false ឬ is_sold=true នឹងបង្ហាញជា "ដាច់ហើយ"។
+        const visibleProducts = data || [];
 
         grid.innerHTML = "";
 
