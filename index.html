@@ -662,7 +662,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .product-details{color:#aeb7ce;font-size:11px;min-height:0;margin-bottom:5px;text-align:center;overflow-wrap:anywhere}  
 .product-price{color:#62e6a5;font-size:15px;font-weight:bold;margin-bottom:5px;text-align:center}  
 .product-hint{display:none}  
-.card-buy-button{width:100%;border:0;border-radius:7px;padding:8px 5px;background:linear-gradient(135deg,#6558e8,#4938bd);color:#fff;font-size:12px;font-weight:bold;cursor:pointer;margin-top:4px}  
+.card-buy-button{width:100%;border:0;border-radius:7px;padding:8px 5px;background:linear-gradient(135deg,#6558e8,#4938bd);color:#fff;font-size:12px;font-weight:bold;cursor:pointer;margin-top:4px}
+.product-sold-badge{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:7px;background:#512b32;border:1px solid #d96a78;color:#ffd7dc;text-align:center;font-size:12px;font-weight:bold}
+.card-buy-button:disabled,.buy-button:disabled{background:#4b5263!important;color:#c5cad5!important;cursor:not-allowed;opacity:1}  
 .empty-message{grid-column:1/-1;padding:15px;color:#aeb7ce;text-align:center}  
 .refresh-button{background:#303950;margin-top:14px}  
 .message{display:none;padding:12px;border-radius:10px;margin:14px 0;line-height:1.6;overflow-wrap:anywhere}  
@@ -1191,6 +1193,12 @@ function createPackageSlideshow(p, frame){
     }
 }
 
+function isCatalogProductSoldOut(p){
+    if(!p) return false;
+    return String(p.is_sold).toLowerCase() === "true" ||
+           String(p.available).toLowerCase() === "false";
+}
+
 function openProductModal(p){
     selectedProduct = p;
     selectedImages = getProductImages(p);
@@ -1205,6 +1213,11 @@ function openProductModal(p){
         Number.isFinite(n)
             ? n.toFixed(2) + " " + (p.currency || "USD")
             : "តម្លៃមិនត្រឹមត្រូវ";
+
+    const soldOut = isCatalogProductSoldOut(p);
+    const modalBuy = byId("modal-buy-button");
+    modalBuy.disabled = soldOut;
+    modalBuy.textContent = soldOut ? "ដាច់ហើយ" : "បញ្ជាទិញ";
 
     updateModalImage();
 
@@ -1287,22 +1300,29 @@ async function loadProducts(){
     try{
         const {data, error} = await supabaseClient
             .from("snv_catalog")
-            .select("id,title,details,price,currency,image_url,image_urls,created_at")
-            .eq("available", true)
+            .select("id,title,details,price,currency,image_url,image_urls,available,is_sold,created_at")
             .order("created_at", {ascending: true})
             .limit(MAX_PACKAGES);
 
         if(error) throw error;
 
+        // បង្ហាញកញ្ចប់ដែលនៅមាន និងកញ្ចប់ដែលលក់អស់។
+        // កញ្ចប់ដែល Admin បិទដោយមិនមែនជាកញ្ចប់លក់អស់ នឹងនៅតែលាក់ដដែល។
+        const visibleProducts = (data || []).filter(p =>
+            String(p.available).toLowerCase() === "true" ||
+            String(p.is_sold).toLowerCase() === "true"
+        );
+
         grid.innerHTML = "";
 
-        if(!data || !data.length){
+        if(!visibleProducts.length){
             grid.innerHTML =
                 '<p class="empty-message">មិនទាន់មានកញ្ចប់ដែលអាចបង្ហាញបានទេ។</p>';
             return;
         }
 
-        data.forEach(p => {
+        visibleProducts.forEach(p => {
+            const soldOut = isCatalogProductSoldOut(p);
             const card = document.createElement("article");
             card.className = "product-card";
             card.tabIndex = 0;
@@ -1334,18 +1354,28 @@ async function loadProducts(){
             const buy = document.createElement("button");
             buy.type = "button";
             buy.className = "card-buy-button";
-            buy.textContent = "បញ្ជាទិញ";
+            buy.textContent = soldOut ? "ដាច់ហើយ" : "បញ្ជាទិញ";
+            buy.disabled = soldOut;
 
-            buy.addEventListener("click", e => {
-                e.stopPropagation();
-                createPayment(p.id, buy);
-            });
+            if(!soldOut){
+                buy.addEventListener("click", e => {
+                    e.stopPropagation();
+                    createPayment(p.id, buy, p);
+                });
+            }
+
+            const soldBadge = document.createElement("div");
+            soldBadge.className = "product-sold-badge";
+            soldBadge.textContent = "ដាច់ហើយ";
+            soldBadge.style.display = soldOut ? "block" : "none";
 
             const hint = document.createElement("div");
             hint.className = "product-hint";
-            hint.textContent = "ចុចកញ្ចប់ដើម្បីមើលព័ត៌មានលម្អិត";
+            hint.textContent = soldOut
+                ? "កញ្ចប់នេះលក់អស់ហើយ"
+                : "ចុចកញ្ចប់ដើម្បីមើលព័ត៌មានលម្អិត";
 
-            card.append(frame, title, details, price, buy, hint);
+            card.append(frame, title, details, price, soldBadge, buy, hint);
 
             card.addEventListener("click", () => openProductModal(p));
 
@@ -1898,7 +1928,18 @@ async function restorePendingPurchase(){
 
 
 
-async function createPayment(productId, button){
+async function createPayment(productId, button, product){
+    const productToCheck = product || selectedProduct;
+    if(productToCheck && String(productToCheck.id) === String(productId) &&
+       isCatalogProductSoldOut(productToCheck)){
+        showMessage("កញ្ចប់នេះលក់អស់ហើយ។ សូមជ្រើសរើសកញ្ចប់ផ្សេង។", "error");
+        if(button){
+            button.disabled = true;
+            button.textContent = "ដាច់ហើយ";
+        }
+        return;
+    }
+
     if(isCreatingPayment) return;
 
     const old = getPendingPurchase();
@@ -2678,7 +2719,8 @@ byId("close-modal").addEventListener("click",closeProductModal);
 byId("previous-image").addEventListener("click",()=>changeModalImage(-1));  
 byId("next-image").addEventListener("click",()=>changeModalImage(1));  
 byId("modal-buy-button").addEventListener("click",function(){  
- if(selectedProduct)createPayment(selectedProduct.id,this);  
+ if(selectedProduct && !isCatalogProductSoldOut(selectedProduct))
+  createPayment(selectedProduct.id,this,selectedProduct);  
 });  
 byId("product-modal").addEventListener("click",e=>{  
  if(e.target===byId("product-modal"))closeProductModal();  
