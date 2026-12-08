@@ -1365,7 +1365,7 @@ async function loadProducts(){
 
             const soldBadge = document.createElement("div");
             soldBadge.className = "product-sold-badge";
-            soldBadge.textContent = "ដាច់ហើយ";
+            soldBadge.textContent = "ដាច់ហើយ❌";
             soldBadge.style.display = soldOut ? "block" : "none";
 
             const hint = document.createElement("div");
@@ -1934,7 +1934,7 @@ async function createPayment(productId, button, product){
         showMessage("កញ្ចប់នេះលក់អស់ហើយ។ សូមជ្រើសរើសកញ្ចប់ផ្សេង។", "error");
         if(button){
             button.disabled = true;
-            button.textContent = "ដាច់ហើយ";
+            button.textContent = "ដាច់ហើយ❌";
         }
         return;
     }
