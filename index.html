@@ -1286,17 +1286,21 @@ function changeModalImage(d){
     updateModalImage();
 }
 
-async function loadProducts(){
+async function loadProducts(options){
+    const quiet = !!(options && options.quiet);
     const grid = byId("products-grid");
     const btn = byId("refresh-button");
 
     stopAllSlideshows();
 
-    grid.innerHTML =
-        '<p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>';
+    // Quiet refresh updates package cards without disturbing the payment message.
+    if(!quiet){
+        grid.innerHTML =
+            '<p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>';
 
-    btn.disabled = true;
-    clearMessage();
+        btn.disabled = true;
+        clearMessage();
+    }
 
     try{
         const {data, error} = await supabaseClient
@@ -1365,7 +1369,7 @@ async function loadProducts(){
 
             const soldBadge = document.createElement("div");
             soldBadge.className = "product-sold-badge";
-            soldBadge.textContent = "ដាច់ហើយ❌";
+            soldBadge.textContent = "ដាច់ហើយ";
             soldBadge.style.display = soldOut ? "block" : "none";
 
             const hint = document.createElement("div");
@@ -1390,13 +1394,17 @@ async function loadProducts(){
 
     }catch(e){
         console.error(e);
-        grid.innerHTML = "";
-        showMessage(
-            "មិនអាចផ្ទុកកញ្ចប់បានទេ។ " + (e.message || ""),
-            "error"
-        );
+        if(!quiet){
+            grid.innerHTML = "";
+            showMessage(
+                "មិនអាចផ្ទុកកញ្ចប់បានទេ។ " + (e.message || ""),
+                "error"
+            );
+        }
     }finally{
-        btn.disabled = false;
+        if(!quiet){
+            btn.disabled = false;
+        }
     }
 }
 
@@ -1634,6 +1642,11 @@ async function showPaymentSuccess(result){
         (result.receipt_code || ""),
         "success"
     );
+
+    // The server has confirmed payment and finalized the sale.
+    // Reload the catalog immediately so the sold badge appears without
+    // requiring the customer to refresh the page manually.
+    await loadProducts({quiet: true});
 
     await loadAndShowDelivery(currentPurchaseId);
 
@@ -1934,7 +1947,7 @@ async function createPayment(productId, button, product){
         showMessage("កញ្ចប់នេះលក់អស់ហើយ។ សូមជ្រើសរើសកញ្ចប់ផ្សេង។", "error");
         if(button){
             button.disabled = true;
-            button.textContent = "ដាច់ហើយ❌";
+            button.textContent = "ដាច់ហើយ";
         }
         return;
     }
