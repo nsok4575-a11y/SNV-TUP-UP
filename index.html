@@ -913,7 +913,21 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
   <div id="extra-game-info" class="history-note"></div>  
   <button type="button" id="extra-done-button" class="extra-done-button">រួចរាល់</button>  
  </section>  
-</section>  <div class="modal" id="product-modal">  
+</section>  <div class="modal" id="prank-media-modal">
+ <div class="modal-content" style="max-width:620px;text-align:center">
+  <div class="modal-header">
+   <h3>FREE PRANK MEDIA</h3>
+   <button type="button" class="close-modal" id="prank-media-close">×</button>
+  </div>
+  <p id="prank-media-status" style="color:#c5cce0;font-size:13px"></p>
+  <div id="prank-media-content"></div>
+  <button type="button" id="prank-media-again"
+   style="margin-top:12px;background:linear-gradient(135deg,#16a36a,#087747)">
+   មើលមួយទៀត
+  </button>
+ </div>
+</div>
+<div class="modal" id="product-modal">  
  <div class="modal-content">  
   <div class="modal-header">  
    <h3>ព័ត៌មានកញ្ចប់</h3>  
@@ -1199,6 +1213,111 @@ function isCatalogProductSoldOut(p){
            String(p.available).toLowerCase() === "false";
 }
 
+function isFreePackage(p){
+    const n = Number(p && p.price);
+    return Number.isFinite(n) && n === 0;
+}
+
+function closePrankMedia(){
+    const modal = byId("prank-media-modal");
+    const content = byId("prank-media-content");
+    if(content){
+        const video = content.querySelector("video");
+        if(video){
+            try { video.pause(); } catch(e) {}
+            video.removeAttribute("src");
+            video.load();
+        }
+        content.innerHTML = "";
+    }
+    if(modal) modal.classList.remove("show");
+    if(!document.querySelector(".modal.show")){
+        document.body.style.overflow = "";
+    }
+}
+
+async function openRandomPrankMedia(){
+    closeProductModal();
+
+    const modal = byId("prank-media-modal");
+    const content = byId("prank-media-content");
+    const status = byId("prank-media-status");
+
+    content.innerHTML = "";
+    status.textContent = "កំពុងផ្ទុក Media...";
+    modal.classList.add("show");
+    document.body.style.overflow = "hidden";
+
+    try{
+        const {data,error} = await supabaseClient
+            .from("snv_prank_media")
+            .select("id,file_name,storage_path,media_type,mime_type")
+            .eq("is_active",true);
+
+        if(error) throw error;
+
+        const items = (data || []).filter(item =>
+            item && typeof item.storage_path === "string" &&
+            item.storage_path.trim()
+        );
+
+        if(!items.length){
+            status.textContent = "មិនទាន់មាន FREE Media ទេ។";
+            return;
+        }
+
+        const item = items[Math.floor(Math.random() * items.length)];
+        const path = item.storage_path
+            .trim()
+            .replace(/^\/+/, "")
+            .replace(/^snv-prank-media\//, "");
+
+        const url = SUPABASE_URL +
+            "/storage/v1/object/public/snv-prank-media/" +
+            path.split("/").map(encodeURIComponent).join("/");
+
+        content.innerHTML = "";
+        status.textContent = item.file_name || "FREE Media";
+
+        const isVideo =
+            String(item.media_type || "").toLowerCase() === "video" ||
+            String(item.mime_type || "").toLowerCase().startsWith("video/");
+
+        if(isVideo){
+            const video = document.createElement("video");
+            video.src = url;
+            video.controls = true;
+            video.autoplay = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.preload = "auto";
+            video.style.cssText =
+                "display:block;width:100%;max-height:70vh;background:#000;border-radius:10px;";
+            content.appendChild(video);
+            const playResult = video.play();
+            if(playResult && typeof playResult.catch === "function"){
+                playResult.catch(() => {
+                    status.textContent = "ចុចប៊ូតុង Play ដើម្បីមើលវីដេអូ។";
+                });
+            }
+        }else{
+            const img = document.createElement("img");
+            img.src = url;
+            img.alt = item.file_name || "FREE Media";
+            img.style.cssText =
+                "display:block;width:100%;max-height:70vh;object-fit:contain;background:#000;border-radius:10px;";
+            img.onerror = () => {
+                status.textContent = "មិនអាចបង្ហាញ Media នេះបានទេ។";
+            };
+            content.appendChild(img);
+        }
+    }catch(error){
+        console.error("FREE prank media:",error);
+        status.textContent =
+            "មិនអាចផ្ទុក FREE Media បានទេ។ " + (error.message || "");
+    }
+}
+
 function openProductModal(p){
     selectedProduct = p;
     selectedImages = getProductImages(p);
@@ -1210,15 +1329,18 @@ function openProductModal(p){
     const n = Number(p.price);
 
     byId("modal-price").textContent =
-        Number.isFinite(n)
-            ? n.toFixed(2) + " " + (p.currency || "USD")
-            : "តម្លៃមិនត្រឹមត្រូវ";
+        isFreePackage(p)
+            ? "FREE"
+            : Number.isFinite(n)
+                ? n.toFixed(2) + " " + (p.currency || "USD")
+                : "តម្លៃមិនត្រឹមត្រូវ";
 
     const soldOut = isCatalogProductSoldOut(p);
     const modalBuy = byId("modal-buy-button");
-    modalBuy.hidden = soldOut;
     modalBuy.disabled = soldOut;
-    modalBuy.textContent = "បញ្ជាទិញ";
+    modalBuy.textContent = soldOut
+        ? "ដាច់ហើយ"
+        : isFreePackage(p) ? "មើល FREE" : "បញ្ជាទិញ";
 
     updateModalImage();
 
@@ -1286,21 +1408,17 @@ function changeModalImage(d){
     updateModalImage();
 }
 
-async function loadProducts(options){
-    const quiet = !!(options && options.quiet);
+async function loadProducts(){
     const grid = byId("products-grid");
     const btn = byId("refresh-button");
 
     stopAllSlideshows();
 
-    // Quiet refresh updates package cards without disturbing the payment message.
-    if(!quiet){
-        grid.innerHTML =
-            '<p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>';
+    grid.innerHTML =
+        '<p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>';
 
-        btn.disabled = true;
-        clearMessage();
-    }
+    btn.disabled = true;
+    clearMessage();
 
     try{
         const {data, error} = await supabaseClient
@@ -1311,9 +1429,12 @@ async function loadProducts(options){
 
         if(error) throw error;
 
-        // បង្ហាញកញ្ចប់ទាំងអស់ដែលមានក្នុង snv_catalog។
-        // កញ្ចប់ដែល available=false ឬ is_sold=true នឹងបង្ហាញជា "ដាច់ហើយ"។
-        const visibleProducts = data || [];
+        // បង្ហាញកញ្ចប់ដែលនៅមាន និងកញ្ចប់ដែលលក់អស់។
+        // កញ្ចប់ដែល Admin បិទដោយមិនមែនជាកញ្ចប់លក់អស់ នឹងនៅតែលាក់ដដែល។
+        const visibleProducts = (data || []).filter(p =>
+            String(p.available).toLowerCase() === "true" ||
+            String(p.is_sold).toLowerCase() === "true"
+        );
 
         grid.innerHTML = "";
 
@@ -1349,21 +1470,28 @@ async function loadProducts(options){
             const n = Number(p.price);
 
             price.textContent =
-                Number.isFinite(n)
-                    ? n.toFixed(2) + " " + (p.currency || "USD")
-                    : "តម្លៃមិនត្រឹមត្រូវ";
+                isFreePackage(p)
+                    ? "FREE"
+                    : Number.isFinite(n)
+                        ? n.toFixed(2) + " " + (p.currency || "USD")
+                        : "តម្លៃមិនត្រឹមត្រូវ";
 
             const buy = document.createElement("button");
             buy.type = "button";
             buy.className = "card-buy-button";
-            buy.textContent = "បញ្ជាទិញ";
-            buy.hidden = soldOut;
+            buy.textContent = soldOut
+                ? "ដាច់ហើយ"
+                : isFreePackage(p) ? "FREE" : "បញ្ជាទិញ";
             buy.disabled = soldOut;
 
             if(!soldOut){
                 buy.addEventListener("click", e => {
                     e.stopPropagation();
-                    createPayment(p.id, buy, p);
+                    if(isFreePackage(p)){
+                        openRandomPrankMedia();
+                    }else{
+                        createPayment(p.id, buy, p);
+                    }
                 });
             }
 
@@ -1376,7 +1504,9 @@ async function loadProducts(options){
             hint.className = "product-hint";
             hint.textContent = soldOut
                 ? "កញ្ចប់នេះលក់អស់ហើយ"
-                : "ចុចកញ្ចប់ដើម្បីមើលព័ត៌មានលម្អិត";
+                : isFreePackage(p)
+                    ? "ចុច FREE ដើម្បីមើលរូបភាព ឬវីដេអូ"
+                    : "ចុចកញ្ចប់ដើម្បីមើលព័ត៌មានលម្អិត";
 
             card.append(frame, title, details, price, soldBadge, buy, hint);
 
@@ -1394,17 +1524,13 @@ async function loadProducts(options){
 
     }catch(e){
         console.error(e);
-        if(!quiet){
-            grid.innerHTML = "";
-            showMessage(
-                "មិនអាចផ្ទុកកញ្ចប់បានទេ។ " + (e.message || ""),
-                "error"
-            );
-        }
+        grid.innerHTML = "";
+        showMessage(
+            "មិនអាចផ្ទុកកញ្ចប់បានទេ។ " + (e.message || ""),
+            "error"
+        );
     }finally{
-        if(!quiet){
-            btn.disabled = false;
-        }
+        btn.disabled = false;
     }
 }
 
@@ -1642,11 +1768,6 @@ async function showPaymentSuccess(result){
         (result.receipt_code || ""),
         "success"
     );
-
-    // The server has confirmed payment and finalized the sale.
-    // Reload the catalog immediately so the sold badge appears without
-    // requiring the customer to refresh the page manually.
-    await loadProducts({quiet: true});
 
     await loadAndShowDelivery(currentPurchaseId);
 
@@ -1942,6 +2063,12 @@ async function restorePendingPurchase(){
 
 async function createPayment(productId, button, product){
     const productToCheck = product || selectedProduct;
+
+    if(productToCheck && isFreePackage(productToCheck)){
+        await openRandomPrankMedia();
+        return;
+    }
+
     if(productToCheck && String(productToCheck.id) === String(productId) &&
        isCatalogProductSoldOut(productToCheck)){
         showMessage("កញ្ចប់នេះលក់អស់ហើយ។ សូមជ្រើសរើសកញ្ចប់ផ្សេង។", "error");
@@ -2730,10 +2857,19 @@ byId("refresh-button").addEventListener("click",loadProducts);
 byId("close-modal").addEventListener("click",closeProductModal);  
 byId("previous-image").addEventListener("click",()=>changeModalImage(-1));  
 byId("next-image").addEventListener("click",()=>changeModalImage(1));  
-byId("modal-buy-button").addEventListener("click",function(){  
- if(selectedProduct && !isCatalogProductSoldOut(selectedProduct))
-  createPayment(selectedProduct.id,this,selectedProduct);  
-});  
+byId("modal-buy-button").addEventListener("click",function(){
+ if(!selectedProduct || isCatalogProductSoldOut(selectedProduct)) return;
+ if(isFreePackage(selectedProduct)){
+  openRandomPrankMedia();
+ }else{
+  createPayment(selectedProduct.id,this,selectedProduct);
+ }
+});
+byId("prank-media-close").addEventListener("click",closePrankMedia);
+byId("prank-media-again").addEventListener("click",openRandomPrankMedia);
+byId("prank-media-modal").addEventListener("click",e=>{
+ if(e.target===byId("prank-media-modal")) closePrankMedia();
+});
 byId("product-modal").addEventListener("click",e=>{  
  if(e.target===byId("product-modal"))closeProductModal();  
 });  
