@@ -672,7 +672,60 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .success{display:block;background:#173d32;border:1px solid #3d9c78;color:#d2ffeb}  
 .modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.82);padding:14px;overflow-y:auto;align-items:center;justify-content:center}  
 .modal.show{display:flex}  
-.modal-content{width:100%;max-width:520px;max-height:94vh;overflow-y:auto;background:#1b2030;border:1px solid #6558e8;border-radius:16px;padding:15px}  
+.modal-content{width:100%;max-width:520px;max-height:94vh;overflow-y:auto;background:#1b2030;border:1px solid #6558e8;border-radius:16px;padding:15px}
+/* FREE media opens as a clean, edge-to-edge phone screen */
+#prank-media-modal{
+    position:fixed;
+    inset:0;
+    z-index:2000;
+    display:none;
+    width:100vw;
+    height:100vh;
+    height:100dvh;
+    padding:0;
+    margin:0;
+    overflow:hidden;
+    align-items:stretch;
+    justify-content:stretch;
+    background:#000;
+}
+#prank-media-modal.show{display:flex}
+#prank-media-modal .prank-fullscreen-content{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    max-width:none;
+    max-height:none;
+    margin:0;
+    padding:0;
+    overflow:hidden;
+    border:0;
+    border-radius:0;
+    background:#000;
+    box-shadow:none;
+}
+#prank-media-content{
+    width:100%;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#000;
+}
+#prank-media-content img,
+#prank-media-content video{
+    display:block;
+    width:100%;
+    height:100%;
+    max-width:none;
+    max-height:none;
+    object-fit:cover;
+    border:0;
+    border-radius:0;
+    background:#000;
+}
+#prank-media-status{display:none!important}  
 .modal-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}  
 .modal-header h3{margin:0;color:#aeb7ff;font-size:18px}  
 .close-modal{width:38px;height:38px;padding:0;background:#303950;font-size:22px;flex:0 0 38px}  
@@ -913,18 +966,11 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
   <div id="extra-game-info" class="history-note"></div>  
   <button type="button" id="extra-done-button" class="extra-done-button">រួចរាល់</button>  
  </section>  
-</section>  <div class="modal" id="prank-media-modal">
- <div class="modal-content" style="max-width:620px;text-align:center">
-  <div class="modal-header">
-   <h3>FREE PRANK MEDIA</h3>
-   <button type="button" class="close-modal" id="prank-media-close">×</button>
-  </div>
-  <p id="prank-media-status" style="color:#c5cce0;font-size:13px"></p>
+</section>
+<div class="modal" id="prank-media-modal" aria-label="FREE media">
+ <div class="prank-fullscreen-content">
   <div id="prank-media-content"></div>
-  <button type="button" id="prank-media-again"
-   style="margin-top:12px;background:linear-gradient(135deg,#16a36a,#087747)">
-   មើលមួយទៀត
-  </button>
+  <p id="prank-media-status" aria-live="polite"></p>
  </div>
 </div>
 <div class="modal" id="product-modal">  
@@ -1244,7 +1290,7 @@ async function openRandomPrankMedia(){
     const status = byId("prank-media-status");
 
     content.innerHTML = "";
-    status.textContent = "កំពុងផ្ទុក Media...";
+    if(status) status.textContent = "";
     modal.classList.add("show");
     document.body.style.overflow = "hidden";
 
@@ -1261,10 +1307,7 @@ async function openRandomPrankMedia(){
             item.storage_path.trim()
         );
 
-        if(!items.length){
-            status.textContent = "មិនទាន់មាន FREE Media ទេ។";
-            return;
-        }
+        if(!items.length) return;
 
         const item = items[Math.floor(Math.random() * items.length)];
         const path = item.storage_path
@@ -1276,9 +1319,6 @@ async function openRandomPrankMedia(){
             "/storage/v1/object/public/snv-prank-media/" +
             path.split("/").map(encodeURIComponent).join("/");
 
-        content.innerHTML = "";
-        status.textContent = item.file_name || "FREE Media";
-
         const isVideo =
             String(item.media_type || "").toLowerCase() === "video" ||
             String(item.mime_type || "").toLowerCase().startsWith("video/");
@@ -1286,38 +1326,29 @@ async function openRandomPrankMedia(){
         if(isVideo){
             const video = document.createElement("video");
             video.src = url;
-            video.controls = true;
             video.autoplay = true;
             video.muted = true;
+            video.loop = true;
             video.playsInline = true;
             video.preload = "auto";
-            video.style.cssText =
-                "display:block;width:100%;max-height:70vh;background:#000;border-radius:10px;";
+            video.setAttribute("playsinline", "");
+            video.setAttribute("webkit-playsinline", "");
             content.appendChild(video);
             const playResult = video.play();
             if(playResult && typeof playResult.catch === "function"){
-                playResult.catch(() => {
-                    status.textContent = "ចុចប៊ូតុង Play ដើម្បីមើលវីដេអូ។";
-                });
+                playResult.catch(() => {});
             }
         }else{
             const img = document.createElement("img");
             img.src = url;
-            img.alt = item.file_name || "FREE Media";
-            img.style.cssText =
-                "display:block;width:100%;max-height:70vh;object-fit:contain;background:#000;border-radius:10px;";
-            img.onerror = () => {
-                status.textContent = "មិនអាចបង្ហាញ Media នេះបានទេ។";
-            };
+            img.alt = "";
+            img.draggable = false;
             content.appendChild(img);
         }
     }catch(error){
         console.error("FREE prank media:",error);
-        status.textContent =
-            "មិនអាចផ្ទុក FREE Media បានទេ។ " + (error.message || "");
     }
 }
-
 function openProductModal(p){
     selectedProduct = p;
     selectedImages = getProductImages(p);
@@ -2865,10 +2896,11 @@ byId("modal-buy-button").addEventListener("click",function(){
   createPayment(selectedProduct.id,this,selectedProduct);
  }
 });
-byId("prank-media-close").addEventListener("click",closePrankMedia);
-byId("prank-media-again").addEventListener("click",openRandomPrankMedia);
-byId("prank-media-modal").addEventListener("click",e=>{
- if(e.target===byId("prank-media-modal")) closePrankMedia();
+byId("prank-media-modal").addEventListener("click",closePrankMedia);
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape" && byId("prank-media-modal").classList.contains("show")){
+  closePrankMedia();
+ }
 });
 byId("product-modal").addEventListener("click",e=>{  
  if(e.target===byId("product-modal"))closeProductModal();  
