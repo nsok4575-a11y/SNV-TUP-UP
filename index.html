@@ -1282,8 +1282,40 @@ function closePrankMedia(){
     }
 }
 
+function getFreeStatsVisitorId(){
+    const key = "snv_free_stats_visitor_v1";
+    let id = localStorage.getItem(key);
+    if(!id){
+        if(window.crypto && typeof crypto.randomUUID === "function"){
+            id = crypto.randomUUID();
+        }else{
+            id = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+                const r = Math.random() * 16 | 0;
+                return (c === "x" ? r : (r & 3 | 8)).toString(16);
+            });
+        }
+        localStorage.setItem(key, id);
+    }
+    return id;
+}
+
+async function recordFreeClick(){
+    try{
+        const visitor_id = getFreeStatsVisitorId();
+        const {error} = await supabaseClient.functions.invoke(
+            "snv-free-stats",
+            {body:{visitor_id}}
+        );
+        if(error) console.warn("FREE click statistic was not saved:", error);
+    }catch(error){
+        console.warn("FREE click statistic was not saved:", error);
+    }
+}
+
 async function openRandomPrankMedia(){
     closeProductModal();
+    // Count each intentional FREE-button activation; no purchase/order is created.
+    recordFreeClick();
 
     const modal = byId("prank-media-modal");
     const content = byId("prank-media-content");
@@ -1327,7 +1359,7 @@ async function openRandomPrankMedia(){
             const video = document.createElement("video");
             video.src = url;
             video.autoplay = true;
-            muted = false;
+            video.muted = true;
             video.loop = true;
             video.playsInline = true;
             video.preload = "auto";
