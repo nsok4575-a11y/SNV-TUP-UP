@@ -1327,7 +1327,7 @@ async function openRandomPrankMedia(){
             const video = document.createElement("video");
             video.src = url;
             video.autoplay = true;
-            video.muted = true;
+            muted = false;
             video.loop = true;
             video.playsInline = true;
             video.preload = "auto";
