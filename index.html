@@ -1216,8 +1216,9 @@ function openProductModal(p){
 
     const soldOut = isCatalogProductSoldOut(p);
     const modalBuy = byId("modal-buy-button");
+    modalBuy.hidden = soldOut;
     modalBuy.disabled = soldOut;
-    modalBuy.textContent = soldOut ? "ដាច់ហើយ" : "បញ្ជាទិញ";
+    modalBuy.textContent = "បញ្ជាទិញ";
 
     updateModalImage();
 
@@ -1351,7 +1352,8 @@ async function loadProducts(){
             const buy = document.createElement("button");
             buy.type = "button";
             buy.className = "card-buy-button";
-            buy.textContent = soldOut ? "ដាច់ហើយ" : "បញ្ជាទិញ";
+            buy.textContent = "បញ្ជាទិញ";
+            buy.hidden = soldOut;
             buy.disabled = soldOut;
 
             if(!soldOut){
