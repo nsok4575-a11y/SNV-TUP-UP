@@ -1093,7 +1093,7 @@ const SUPABASE_KEY="sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);  
   
 const VERIFY_FAST_INTERVAL_MS=10000,VERIFY_NORMAL_INTERVAL_MS=30000,VERIFY_FAST_DURATION_MS=30000;  
-const MAX_PACKAGES=6,MAX_IMAGES=5;  
+const MAX_IMAGES=5;  
 const DEVICE_SECRET_KEY="snv_device_secret_v1",HISTORY_PIN_KEY="snv_history_pin_v1",PENDING_PURCHASE_KEY="snv_pending_purchase_v1";  
   
 let countdownInterval=null,verifyTimeout=null,verificationStartedAt=0;  
@@ -1359,7 +1359,7 @@ async function openRandomPrankMedia(){
             const video = document.createElement("video");
             video.src = url;
             video.autoplay = true;
-            video.muted = false;
+            video.muted = true;
             video.loop = true;
             video.playsInline = true;
             video.preload = "auto";
@@ -1486,9 +1486,9 @@ async function loadProducts(){
     try{
         const {data, error} = await supabaseClient
             .from("snv_catalog")
-            .select("id,title,details,price,currency,image_url,image_urls,available,is_sold,created_at")
-            .order("created_at", {ascending: true})
-            .limit(MAX_PACKAGES);
+            .select("id,title,details,price,currency,image_url,image_urls,available,is_sold,is_archived,created_at")
+            .eq("is_archived", false)
+            .order("created_at", {ascending: true});
 
         if(error) throw error;
 
