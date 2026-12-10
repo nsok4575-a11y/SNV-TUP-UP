@@ -1358,14 +1358,15 @@ async function openRandomPrankMedia(){
         if(isVideo){
             const video = document.createElement("video");
             video.src = url;
-            video.controls = true;
-            video.autoplay = false;
-            video.muted = false;
-            video.defaultMuted = false;
-            video.volume = 1;
+            // ចាក់វីដេអូភ្លាមៗដូចមុន (autoplay ត្រូវ muted ដើម្បីឱ្យ browser អនុញ្ញាត)
+            video.controls = false;
+            video.autoplay = true;
+            video.muted = true;
             video.loop = true;
             video.playsInline = true;
-            video.preload = "metadata";
+            video.preload = "auto";
+            video.setAttribute("playsinline", "");
+            video.setAttribute("webkit-playsinline", "");
             video.setAttribute("playsinline", "");
             video.setAttribute("webkit-playsinline", "");
             video.style.cssText =
