@@ -1090,8 +1090,28 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 </main>  <script>  
 const SUPABASE_URL="https://ckqfewtvpirmxcanmyiu.supabase.co";  
 const SUPABASE_KEY="sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";  
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);  
-  
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+// Load FREE media list before the user taps, so video playback can start
+// directly inside the tap action with sound when the browser permits it.
+let prankMediaItemsCache = null;
+async function preloadPrankMediaItems(){
+    try{
+        const {data,error} = await supabaseClient
+            .from("snv_prank_media")
+            .select("id,file_name,storage_path,media_type,mime_type")
+            .eq("is_active",true);
+        if(error) throw error;
+        prankMediaItemsCache = (data || []).filter(item =>
+            item && typeof item.storage_path === "string" && item.storage_path.trim()
+        );
+    }catch(error){
+        console.warn("FREE media preload:", error);
+        prankMediaItemsCache = null;
+    }
+}
+preloadPrankMediaItems();
+
 const VERIFY_FAST_INTERVAL_MS=10000,VERIFY_NORMAL_INTERVAL_MS=30000,VERIFY_FAST_DURATION_MS=30000;  
 const MAX_IMAGES=5;  
 const DEVICE_SECRET_KEY="snv_device_secret_v1",HISTORY_PIN_KEY="snv_history_pin_v1",PENDING_PURCHASE_KEY="snv_pending_purchase_v1";  
@@ -1314,7 +1334,6 @@ async function recordFreeClick(){
 
 async function openRandomPrankMedia(){
     closeProductModal();
-    // Count each intentional FREE-button activation; no purchase/order is created.
     recordFreeClick();
 
     const modal = byId("prank-media-modal");
@@ -1327,30 +1346,30 @@ async function openRandomPrankMedia(){
     document.body.style.overflow = "hidden";
 
     try{
-        const {data,error} = await supabaseClient
-            .from("snv_prank_media")
-            .select("id,file_name,storage_path,media_type,mime_type")
-            .eq("is_active",true);
-
-        if(error) throw error;
-
-        const items = (data || []).filter(item =>
-            item && typeof item.storage_path === "string" &&
-            item.storage_path.trim()
-        );
+        // Use the list loaded before the tap whenever possible. This avoids
+        // an await between the user's tap and video.play().
+        let items = prankMediaItemsCache;
+        if(!Array.isArray(items)){
+            const {data,error} = await supabaseClient
+                .from("snv_prank_media")
+                .select("id,file_name,storage_path,media_type,mime_type")
+                .eq("is_active",true);
+            if(error) throw error;
+            items = (data || []).filter(item =>
+                item && typeof item.storage_path === "string" && item.storage_path.trim()
+            );
+            prankMediaItemsCache = items;
+        }
 
         if(!items.length) return;
 
         const item = items[Math.floor(Math.random() * items.length)];
-        const path = item.storage_path
-            .trim()
+        const path = item.storage_path.trim()
             .replace(/^\/+/, "")
             .replace(/^snv-prank-media\//, "");
-
         const url = SUPABASE_URL +
             "/storage/v1/object/public/snv-prank-media/" +
             path.split("/").map(encodeURIComponent).join("/");
-
         const isVideo =
             String(item.media_type || "").toLowerCase() === "video" ||
             String(item.mime_type || "").toLowerCase().startsWith("video/");
@@ -1358,24 +1377,28 @@ async function openRandomPrankMedia(){
         if(isVideo){
             const video = document.createElement("video");
             video.src = url;
-            // ចាក់វីដេអូភ្លាមៗដូចមុន (autoplay ត្រូវ muted ដើម្បីឱ្យ browser អនុញ្ញាត)
             video.controls = false;
             video.autoplay = true;
-            video.muted = true;
+            video.muted = false;
+            video.defaultMuted = false;
+            video.volume = 1;
             video.loop = true;
             video.playsInline = true;
             video.preload = "auto";
             video.setAttribute("playsinline", "");
             video.setAttribute("webkit-playsinline", "");
-            video.setAttribute("playsinline", "");
-            video.setAttribute("webkit-playsinline", "");
-            video.style.cssText =
-                "display:block;width:100%;max-height:70vh;background:#000;border-radius:10px;";
+            video.style.cssText = "display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;background:#000;border:0;border-radius:0;";
             video.addEventListener("error", () => {
-                if(status) status.textContent = "មិនអាចចាក់វីដេអូនេះបានទេ។ សូមពិនិត្យទម្រង់ឯកសារ។";
+                if(status) status.textContent = "មិនអាចចាក់វីដេអូនេះបានទេ។";
             });
             content.appendChild(video);
-            if(status) status.textContent = "ចុច Play លើវីដេអូ ដើម្បីស្តាប់សំឡេង។";
+            // Called in the FREE button's tap event, with audio enabled.
+            const playResult = video.play();
+            if(playResult && typeof playResult.catch === "function"){
+                playResult.catch(error => {
+                    console.warn("Video autoplay with sound was blocked by browser:", error);
+                });
+            }
         }else{
             const img = document.createElement("img");
             img.src = url;
