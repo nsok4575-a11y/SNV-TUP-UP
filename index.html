@@ -1358,18 +1358,23 @@ async function openRandomPrankMedia(){
         if(isVideo){
             const video = document.createElement("video");
             video.src = url;
-            video.autoplay = true;
-            video.muted = true;
+            video.controls = true;
+            video.autoplay = false;
+            video.muted = false;
+            video.defaultMuted = false;
+            video.volume = 1;
             video.loop = true;
             video.playsInline = true;
-            video.preload = "auto";
+            video.preload = "metadata";
             video.setAttribute("playsinline", "");
             video.setAttribute("webkit-playsinline", "");
+            video.style.cssText =
+                "display:block;width:100%;max-height:70vh;background:#000;border-radius:10px;";
+            video.addEventListener("error", () => {
+                if(status) status.textContent = "មិនអាចចាក់វីដេអូនេះបានទេ។ សូមពិនិត្យទម្រង់ឯកសារ។";
+            });
             content.appendChild(video);
-            const playResult = video.play();
-            if(playResult && typeof playResult.catch === "function"){
-                playResult.catch(() => {});
-            }
+            if(status) status.textContent = "ចុច Play លើវីដេអូ ដើម្បីស្តាប់សំឡេង។";
         }else{
             const img = document.createElement("img");
             img.src = url;
@@ -1981,9 +1986,27 @@ function finishExpiredPurchase(serverConfirmed){
     );
 }
 
-// ដាក់មុខងារថ្មីនៅទីនេះ
+// បិទផ្ទាំង QR។ ប្រសិនបើ QR ផុតកំណត់រួច ទើបលុប pending ចាស់
+// ដើម្បីកុំឱ្យវាត្រឡប់មកវិញក្រោយ Refresh។ ការបញ្ជាទិញមិនទាន់ផុតកំណត់
+// និងការទូទាត់ជោគជ័យ មិនត្រូវបានលុបចោលទេ។
 function closeOrderPanel(){
-    const orderBox = document.getElementById("order-box");
+    const orderBox = byId("order-box");
+    const pending = getPendingPurchase();
+    const expiryTime = pending && pending.expiresAt
+        ? new Date(pending.expiresAt).getTime()
+        : NaN;
+    const statusText = (byId("order-status")?.textContent || "").trim().toUpperCase();
+    const isExpired = statusText.includes("QR EXPIRED") ||
+        (Number.isFinite(expiryTime) && Date.now() >= expiryTime &&
+         !paymentFinished);
+
+    if(isExpired){
+        stopPaymentTimers();
+        localStorage.removeItem(PENDING_PURCHASE_KEY);
+        currentPurchaseId = null;
+        serverExpiresAt = null;
+        isCheckingPayment = false;
+    }
 
     if(orderBox){
         orderBox.style.display = "none";
