@@ -976,11 +976,30 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 }
 
 #snv-telegram-menu a {
+
     width: 36px;
     height: 36px;
     display: block;
     border-radius: 50%;
     overflow: hidden;
+}
+
+#snv-telegram-menu a {
+    position: relative;
+}
+
+#snv-telegram-menu a::after {
+    content: attr(data-label);
+    position: absolute;
+    right: 45px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #222;
+    color: white;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: nowrap;
 }
 
 #snv-telegram-menu a img {
@@ -3324,21 +3343,27 @@ function formatEventTime(ms) {
 
 
 
+
 </script>
+
 <div id="snv-telegram-float">
 
     <div id="snv-telegram-menu">
+
         <a href="https://t.me/SNV_THESPIKE"
            target="_blank"
-           rel="noopener">
+           rel="noopener"
+           data-label="ក្រុមសហគមន៍">
             <img src="telegram-logo.png" alt="Telegram Group">
         </a>
 
         <a href="https://t.me/sokenav04"
            target="_blank"
-           rel="noopener">
+           rel="noopener"
+           data-label="Telegram ផ្ទាល់ខ្លួន">
             <img src="telegram-logo.png" alt="Personal Telegram">
         </a>
+
     </div>
 
     <button id="snv-telegram-main" type="button">
@@ -3346,6 +3371,7 @@ function formatEventTime(ms) {
     </button>
 
 </div>
+
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const mainButton = document.getElementById("snv-telegram-main");
@@ -3358,5 +3384,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 });
 </script>
-  </body>  
-</html>  
+
+</body>
+</html>
