@@ -137,7 +137,10 @@ return;
 rows.forEach(p=>{
 const card=document.createElement("article");
 card.className="extra-card";
+const frame=document.createElement("div");
+frame.className="extra-image-frame";
 const img=document.createElement("img");
+img.className = "extra-card-image";
 img.alt=extraDisplayTitle(p.title);
 const urls=extraImages(p);
 if(urls.length){
@@ -155,7 +158,8 @@ buy.type="button";
 buy.className="extra-buy";
 buy.textContent="ទិញ";
 buy.addEventListener("click",()=>extraOpenBuy(p));
-card.append(img,price,buy);
+frame.appendChild(img);
+card.append(frame,price,buy);
 grid.appendChild(card);
 });
 }
@@ -658,6 +662,69 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .product-card:active{background:#303750}  
 .product-image-frame{width:100%;aspect-ratio:16/9;height:auto;background:#101827;border-radius:7px;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:5px;border:1px solid #454d68}  
 .product-auto-image{width:100%;height:100%;object-fit:contain;display:block}  
+
+
+.product-image-frame {
+    position: relative;
+    overflow: hidden;
+}
+
+.product-image-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -30%;
+    width: 12%;
+    height: 100%;
+    background: linear-gradient(
+        110deg,
+        transparent,
+        rgba(255,255,255,0.18),
+        transparent
+    );
+    transform: skewX(-20deg);
+    animation: snvLightSweep 3s infinite;
+    pointer-events: none;
+    z-index: 5;
+    
+}
+
+@keyframes snvLightSweep {
+    0% { left: -30%; }
+    100% { left: 130%; }
+}
+.extra-image-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 7px;
+}
+
+.extra-card-image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.extra-image-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -30%;
+    width: 12%;
+    height: 100%;
+    background: linear-gradient(
+        110deg,
+        transparent,
+        rgba(255,255,255,0.25),
+        transparent
+    );
+    transform: skewX(-20deg);
+    animation: snvLightSweep 3s infinite;
+    pointer-events: none;
+}
 .product-no-image{color:#8993ae;font-size:12px;text-align:center;padding:8px}  
 .product-title{font-size:13px;font-weight:bold;margin-bottom:4px;text-align:center;overflow-wrap:anywhere}  
 .product-details{color:#aeb7ce;font-size:11px;min-height:0;margin-bottom:5px;text-align:center;overflow-wrap:anywhere}  
@@ -835,10 +902,12 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     background: #303750;  
 }  
   
-.product-image-frame {  
-    background: #101827;  
-    border: 1px solid #454d68;  
-}  
+.product-image-frame {
+    position: relative;
+    overflow: hidden;
+    background: #101827;
+    border: 1px solid #454d68;
+}
   
 .product-price {  
     color: #ffb35c;  
@@ -889,8 +958,7 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 <main class="container">  
 <header>  
 <button type="button" class="history-open" id="open-history" title="ប្រវត្តិការទិញ">⟳</button>  
-<img src="logo.jpg" alt="SNV TOP UP Logo"
-     style="width:100px;height:100px;object-fit:contain;display:block;margin:0 auto 10px;">
+
 <h1>SNV Game Top-up</h1>  
 <p>ជ្រើសរើសកញ្ចប់ដែលអ្នកចង់បាន</p>  
 </header>  <div class="modal" id="extra-image-modal">  
@@ -1237,6 +1305,9 @@ function createPackageSlideshow(p, frame){
     const ph = document.createElement("div");
 
     img.className = "product-auto-image";
+    img.style.position = "relative";
+img.style.zIndex = "1";
+    
     img.alt = p.title || "Package image";
 
     ph.className = "product-no-image";
@@ -1548,6 +1619,8 @@ async function loadProducts(){
 
             const frame = document.createElement("div");
             frame.className = "product-image-frame";
+            frame.style.position = "relative";
+frame.style.overflow = "hidden";
 
             createPackageSlideshow(p, frame);
 
@@ -3192,5 +3265,13 @@ function formatEventTime(ms) {
 
 
 
-</script>  </body>  
+</script>
+<a id="snv-telegram-float"
+   href="https://t.me/sokenav04"
+   target="_blank"
+   rel="noopener"
+   aria-label="Contact us on Telegram">
+   <img src="telegram-logo.png" alt="Telegram">
+</a>
+  </body>  
 </html>  
