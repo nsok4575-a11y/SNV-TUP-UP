@@ -1,17 +1,8 @@
 <!DOCTYPE html>  <html lang="km">  
 <head>  
-
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1.0">  
 <title>SNV Game Top-up</title>  
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-EXPH6YPML9"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-EXPH6YPML9');
-</script>
 <link rel="icon" type="image/jpeg" href="./logo.jpg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>  
 <script>  
@@ -1036,6 +1027,32 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     height: 100%;
     object-fit: cover;
     display: block;
+}
+
+
+/* SNV paid purchase counter */
+#snv-paid-counter {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 99998;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 1px solid #7772ff;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #29285c, #10131e);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: bold;
+    box-shadow: 0 3px 12px rgba(0,0,0,.35);
+    pointer-events: none;
+    user-select: none;
+}
+#snv-paid-counter-number {
+    color: #62e6a5;
+    font-variant-numeric: tabular-nums;
 }
 
 </style> 
@@ -3355,6 +3372,11 @@ function formatEventTime(ms) {
 
 </script>
 
+<div id="snv-paid-counter" aria-label="ចំនួនការទិញបានបង់ប្រាក់ជោគជ័យ">
+    <span aria-hidden="true">🛒</span>
+    <span id="snv-paid-counter-number">...</span>
+</div>
+
 <div id="snv-telegram-float">
 
     <div id="snv-telegram-menu">
@@ -3391,6 +3413,33 @@ document.addEventListener("DOMContentLoaded", function () {
             menu.classList.toggle("show");
         });
     }
+});
+</script>
+
+
+<script>
+// បង្ហាញចំនួនការទិញដែលបានផ្ទៀងផ្ទាត់ថាបង់ប្រាក់ជោគជ័យ
+async function snvRefreshPaidPurchaseCounter() {
+    const numberEl = document.getElementById("snv-paid-counter-number");
+    if (!numberEl || !window.supabase || !window.supabase.createClient) return;
+
+    try {
+        const { data, error } = await supabaseClient.rpc("snv_paid_purchase_count");
+        if (error) throw error;
+
+        const total = Number(data);
+        if (!Number.isFinite(total) || total < 0) throw new Error("Invalid purchase count");
+
+        numberEl.textContent = total.toLocaleString();
+    } catch (error) {
+        console.warn("SNV paid purchase counter:", error);
+        numberEl.textContent = "—";
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    snvRefreshPaidPurchaseCounter();
+    setInterval(snvRefreshPaidPurchaseCounter, 30000);
 });
 </script>
 
