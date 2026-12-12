@@ -3,7 +3,6 @@
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1.0">  
 <title>SNV Game Top-up</title>  
-<link rel="icon" type="image/jpeg" href="./logo.jpg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>  
 <script>  
 const EXTRA_CATEGORIES = [
@@ -137,10 +136,7 @@ return;
 rows.forEach(p=>{
 const card=document.createElement("article");
 card.className="extra-card";
-const frame=document.createElement("div");
-frame.className="extra-image-frame";
 const img=document.createElement("img");
-img.className = "extra-card-image";
 img.alt=extraDisplayTitle(p.title);
 const urls=extraImages(p);
 if(urls.length){
@@ -158,8 +154,7 @@ buy.type="button";
 buy.className="extra-buy";
 buy.textContent="ទិញ";
 buy.addEventListener("click",()=>extraOpenBuy(p));
-frame.appendChild(img);
-card.append(frame,price,buy);
+card.append(img,price,buy);
 grid.appendChild(card);
 });
 }
@@ -662,69 +657,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .product-card:active{background:#303750}  
 .product-image-frame{width:100%;aspect-ratio:16/9;height:auto;background:#101827;border-radius:7px;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:5px;border:1px solid #454d68}  
 .product-auto-image{width:100%;height:100%;object-fit:contain;display:block}  
-
-
-.product-image-frame {
-    position: relative;
-    overflow: hidden;
-}
-
-.product-image-frame::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -30%;
-    width: 12%;
-    height: 100%;
-    background: linear-gradient(
-        110deg,
-        transparent,
-        rgba(255,255,255,0.18),
-        transparent
-    );
-    transform: skewX(-20deg);
-    animation: snvLightSweep 3s infinite;
-    pointer-events: none;
-    z-index: 5;
-    
-}
-
-@keyframes snvLightSweep {
-    0% { left: -30%; }
-    100% { left: 130%; }
-}
-.extra-image-frame {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    border-radius: 7px;
-}
-
-.extra-card-image {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
-}
-
-.extra-image-frame::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -30%;
-    width: 12%;
-    height: 100%;
-    background: linear-gradient(
-        110deg,
-        transparent,
-        rgba(255,255,255,0.25),
-        transparent
-    );
-    transform: skewX(-20deg);
-    animation: snvLightSweep 3s infinite;
-    pointer-events: none;
-}
 .product-no-image{color:#8993ae;font-size:12px;text-align:center;padding:8px}  
 .product-title{font-size:13px;font-weight:bold;margin-bottom:4px;text-align:center;overflow-wrap:anywhere}  
 .product-details{color:#aeb7ce;font-size:11px;min-height:0;margin-bottom:5px;text-align:center;overflow-wrap:anywhere}  
@@ -740,60 +672,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .success{display:block;background:#173d32;border:1px solid #3d9c78;color:#d2ffeb}  
 .modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.82);padding:14px;overflow-y:auto;align-items:center;justify-content:center}  
 .modal.show{display:flex}  
-.modal-content{width:100%;max-width:520px;max-height:94vh;overflow-y:auto;background:#1b2030;border:1px solid #6558e8;border-radius:16px;padding:15px}
-/* FREE media opens as a clean, edge-to-edge phone screen */
-#prank-media-modal{
-    position:fixed;
-    inset:0;
-    z-index:2000;
-    display:none;
-    width:100vw;
-    height:100vh;
-    height:100dvh;
-    padding:0;
-    margin:0;
-    overflow:hidden;
-    align-items:stretch;
-    justify-content:stretch;
-    background:#000;
-}
-#prank-media-modal.show{display:flex}
-#prank-media-modal .prank-fullscreen-content{
-    position:absolute;
-    inset:0;
-    width:100%;
-    height:100%;
-    max-width:none;
-    max-height:none;
-    margin:0;
-    padding:0;
-    overflow:hidden;
-    border:0;
-    border-radius:0;
-    background:#000;
-    box-shadow:none;
-}
-#prank-media-content{
-    width:100%;
-    height:100%;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    background:#000;
-}
-#prank-media-content img,
-#prank-media-content video{
-    display:block;
-    width:100%;
-    height:100%;
-    max-width:none;
-    max-height:none;
-    object-fit:cover;
-    border:0;
-    border-radius:0;
-    background:#000;
-}
-#prank-media-status{display:none!important}  
+.modal-content{width:100%;max-width:520px;max-height:94vh;overflow-y:auto;background:#1b2030;border:1px solid #6558e8;border-radius:16px;padding:15px}  
 .modal-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}  
 .modal-header h3{margin:0;color:#aeb7ff;font-size:18px}  
 .close-modal{width:38px;height:38px;padding:0;background:#303950;font-size:22px;flex:0 0 38px}  
@@ -859,7 +738,15 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 .extra-category.active{background:#a84e18;border-color:#ff9a43;color:#fff}  
 .extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}  
 .extra-card{min-width:0;background:#22283b;border:1px solid #454d68;border-radius:10px;padding:6px}  
-.extra-card img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#101827;border-radius:7px}  
+/* TOP-UP PACKAGE IMAGES: portrait layout, separate from account-sale images */
+.extra-card img{
+ width:100%;
+ aspect-ratio:3/4;
+ object-fit:cover;
+ object-position:center;
+ background:#101827;
+ border-radius:7px;
+}  
 .extra-image-content{max-width:560px}  
 .extra-image-preview{display:block;width:100%;max-height:75vh;object-fit:contain;border-radius:10px;background:#101827}  
 .extra-card-title{text-align:center;font-size:12px;font-weight:bold;margin:6px 0;overflow-wrap:anywhere}  
@@ -902,12 +789,10 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     background: #303750;  
 }  
   
-.product-image-frame {
-    position: relative;
-    overflow: hidden;
-    background: #101827;
-    border: 1px solid #454d68;
-}
+.product-image-frame {  
+    background: #101827;  
+    border: 1px solid #454d68;  
+}  
   
 .product-price {  
     color: #ffb35c;  
@@ -953,116 +838,11 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 .completion-order-title{font-weight:bold;color:#e7ecfa;font-size:16px;margin:8px 0}
 .completion-order-receipt{font-size:12px;color:#aeb7c9}
 
-
-#snv-telegram-float {
-    position: fixed;
-    right: 15px;
-    bottom: 20px;
-    z-index: 99999;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-}
-
-#snv-telegram-menu {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    overflow: visible;
-}
-
-#snv-telegram-menu.show {
-    display: flex;
-}
-
-#snv-telegram-menu a {
-    position: relative;
-    width: 36px;
-    height: 36px;
-    display: block;
-    border-radius: 50%;
-    overflow: visible;
-}
-
-#snv-telegram-menu a::after {
-    content: attr(data-label);
-    position: absolute;
-    right: 45px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: #222;
-    color: white;
-    padding: 7px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    white-space: nowrap;
-    z-index: 100001;
-}
-
-#snv-telegram-menu a img {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    object-fit: cover;
-    display: block;
-}
-
-#snv-telegram-main {
-    width: 48px;
-    height: 48px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    overflow: hidden;
-    background: transparent;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#snv-telegram-main img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-
-/* SNV paid purchase counter */
-#snv-paid-counter {
-    position: fixed;
-    top: 12px;
-    right: 12px;
-    z-index: 99998;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 12px;
-    border: 1px solid #7772ff;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #29285c, #10131e);
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: bold;
-    box-shadow: 0 3px 12px rgba(0,0,0,.35);
-    pointer-events: none;
-    user-select: none;
-}
-#snv-paid-counter-number {
-    color: #62e6a5;
-    font-variant-numeric: tabular-nums;
-}
-
-</style> 
-
- </head>  
+</style>  </head>  
 <body>  
 <main class="container">  
 <header>  
 <button type="button" class="history-open" id="open-history" title="ប្រវត្តិការទិញ">⟳</button>  
-
 <h1>SNV Game Top-up</h1>  
 <p>ជ្រើសរើសកញ្ចប់ដែលអ្នកចង់បាន</p>  
 </header>  <div class="modal" id="extra-image-modal">  
@@ -1141,14 +921,7 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
   <div id="extra-game-info" class="history-note"></div>  
   <button type="button" id="extra-done-button" class="extra-done-button">រួចរាល់</button>  
  </section>  
-</section>
-<div class="modal" id="prank-media-modal" aria-label="FREE media">
- <div class="prank-fullscreen-content">
-  <div id="prank-media-content"></div>
-  <p id="prank-media-status" aria-live="polite"></p>
- </div>
-</div>
-<div class="modal" id="product-modal">  
+</section>  <div class="modal" id="product-modal">  
  <div class="modal-content">  
   <div class="modal-header">  
    <h3>ព័ត៌មានកញ្ចប់</h3>  
@@ -1265,30 +1038,10 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 </main>  <script>  
 const SUPABASE_URL="https://ckqfewtvpirmxcanmyiu.supabase.co";  
 const SUPABASE_KEY="sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";  
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
-// Load FREE media list before the user taps, so video playback can start
-// directly inside the tap action with sound when the browser permits it.
-let prankMediaItemsCache = null;
-async function preloadPrankMediaItems(){
-    try{
-        const {data,error} = await supabaseClient
-            .from("snv_prank_media")
-            .select("id,file_name,storage_path,media_type,mime_type")
-            .eq("is_active",true);
-        if(error) throw error;
-        prankMediaItemsCache = (data || []).filter(item =>
-            item && typeof item.storage_path === "string" && item.storage_path.trim()
-        );
-    }catch(error){
-        console.warn("FREE media preload:", error);
-        prankMediaItemsCache = null;
-    }
-}
-preloadPrankMediaItems();
-
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);  
+  
 const VERIFY_FAST_INTERVAL_MS=10000,VERIFY_NORMAL_INTERVAL_MS=30000,VERIFY_FAST_DURATION_MS=30000;  
-const MAX_IMAGES=5;  
+const MAX_PACKAGES=6,MAX_IMAGES=5;  
 const DEVICE_SECRET_KEY="snv_device_secret_v1",HISTORY_PIN_KEY="snv_history_pin_v1",PENDING_PURCHASE_KEY="snv_pending_purchase_v1";  
   
 let countdownInterval=null,verifyTimeout=null,verificationStartedAt=0;  
@@ -1409,9 +1162,6 @@ function createPackageSlideshow(p, frame){
     const ph = document.createElement("div");
 
     img.className = "product-auto-image";
-    img.style.position = "relative";
-img.style.zIndex = "1";
-    
     img.alt = p.title || "Package image";
 
     ph.className = "product-no-image";
@@ -1457,137 +1207,6 @@ function isCatalogProductSoldOut(p){
            String(p.available).toLowerCase() === "false";
 }
 
-function isFreePackage(p){
-    const n = Number(p && p.price);
-    return Number.isFinite(n) && n === 0;
-}
-
-function closePrankMedia(){
-    const modal = byId("prank-media-modal");
-    const content = byId("prank-media-content");
-    if(content){
-        const video = content.querySelector("video");
-        if(video){
-            try { video.pause(); } catch(e) {}
-            video.removeAttribute("src");
-            video.load();
-        }
-        content.innerHTML = "";
-    }
-    if(modal) modal.classList.remove("show");
-    if(!document.querySelector(".modal.show")){
-        document.body.style.overflow = "";
-    }
-}
-
-function getFreeStatsVisitorId(){
-    const key = "snv_free_stats_visitor_v1";
-    let id = localStorage.getItem(key);
-    if(!id){
-        if(window.crypto && typeof crypto.randomUUID === "function"){
-            id = crypto.randomUUID();
-        }else{
-            id = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
-                const r = Math.random() * 16 | 0;
-                return (c === "x" ? r : (r & 3 | 8)).toString(16);
-            });
-        }
-        localStorage.setItem(key, id);
-    }
-    return id;
-}
-
-async function recordFreeClick(){
-    try{
-        const visitor_id = getFreeStatsVisitorId();
-        const {error} = await supabaseClient.functions.invoke(
-            "snv-free-stats",
-            {body:{visitor_id}}
-        );
-        if(error) console.warn("FREE click statistic was not saved:", error);
-    }catch(error){
-        console.warn("FREE click statistic was not saved:", error);
-    }
-}
-
-async function openRandomPrankMedia(){
-    closeProductModal();
-    recordFreeClick();
-
-    const modal = byId("prank-media-modal");
-    const content = byId("prank-media-content");
-    const status = byId("prank-media-status");
-
-    content.innerHTML = "";
-    if(status) status.textContent = "";
-    modal.classList.add("show");
-    document.body.style.overflow = "hidden";
-
-    try{
-        // Use the list loaded before the tap whenever possible. This avoids
-        // an await between the user's tap and video.play().
-        let items = prankMediaItemsCache;
-        if(!Array.isArray(items)){
-            const {data,error} = await supabaseClient
-                .from("snv_prank_media")
-                .select("id,file_name,storage_path,media_type,mime_type")
-                .eq("is_active",true);
-            if(error) throw error;
-            items = (data || []).filter(item =>
-                item && typeof item.storage_path === "string" && item.storage_path.trim()
-            );
-            prankMediaItemsCache = items;
-        }
-
-        if(!items.length) return;
-
-        const item = items[Math.floor(Math.random() * items.length)];
-        const path = item.storage_path.trim()
-            .replace(/^\/+/, "")
-            .replace(/^snv-prank-media\//, "");
-        const url = SUPABASE_URL +
-            "/storage/v1/object/public/snv-prank-media/" +
-            path.split("/").map(encodeURIComponent).join("/");
-        const isVideo =
-            String(item.media_type || "").toLowerCase() === "video" ||
-            String(item.mime_type || "").toLowerCase().startsWith("video/");
-
-        if(isVideo){
-            const video = document.createElement("video");
-            video.src = url;
-            video.controls = false;
-            video.autoplay = true;
-            video.muted = false;
-            video.defaultMuted = false;
-            video.volume = 1;
-            video.loop = true;
-            video.playsInline = true;
-            video.preload = "auto";
-            video.setAttribute("playsinline", "");
-            video.setAttribute("webkit-playsinline", "");
-            video.style.cssText = "display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;background:#000;border:0;border-radius:0;";
-            video.addEventListener("error", () => {
-                if(status) status.textContent = "មិនអាចចាក់វីដេអូនេះបានទេ។";
-            });
-            content.appendChild(video);
-            // Called in the FREE button's tap event, with audio enabled.
-            const playResult = video.play();
-            if(playResult && typeof playResult.catch === "function"){
-                playResult.catch(error => {
-                    console.warn("Video autoplay with sound was blocked by browser:", error);
-                });
-            }
-        }else{
-            const img = document.createElement("img");
-            img.src = url;
-            img.alt = "";
-            img.draggable = false;
-            content.appendChild(img);
-        }
-    }catch(error){
-        console.error("FREE prank media:",error);
-    }
-}
 function openProductModal(p){
     selectedProduct = p;
     selectedImages = getProductImages(p);
@@ -1599,18 +1218,14 @@ function openProductModal(p){
     const n = Number(p.price);
 
     byId("modal-price").textContent =
-        isFreePackage(p)
-            ? "FREE"
-            : Number.isFinite(n)
-                ? n.toFixed(2) + " " + (p.currency || "USD")
-                : "តម្លៃមិនត្រឹមត្រូវ";
+        Number.isFinite(n)
+            ? n.toFixed(2) + " " + (p.currency || "USD")
+            : "តម្លៃមិនត្រឹមត្រូវ";
 
     const soldOut = isCatalogProductSoldOut(p);
     const modalBuy = byId("modal-buy-button");
     modalBuy.disabled = soldOut;
-    modalBuy.textContent = soldOut
-        ? "ដាច់ហើយ"
-        : isFreePackage(p) ? "មើល FREE" : "បញ្ជាទិញ";
+    modalBuy.textContent = soldOut ? "ដាច់ហើយ" : "បញ្ជាទិញ";
 
     updateModalImage();
 
@@ -1693,9 +1308,9 @@ async function loadProducts(){
     try{
         const {data, error} = await supabaseClient
             .from("snv_catalog")
-            .select("id,title,details,price,currency,image_url,image_urls,available,is_sold,is_archived,created_at")
-            .eq("is_archived", false)
-            .order("created_at", {ascending: true});
+            .select("id,title,details,price,currency,image_url,image_urls,available,is_sold,created_at")
+            .order("created_at", {ascending: true})
+            .limit(MAX_PACKAGES);
 
         if(error) throw error;
 
@@ -1723,8 +1338,6 @@ async function loadProducts(){
 
             const frame = document.createElement("div");
             frame.className = "product-image-frame";
-            frame.style.position = "relative";
-frame.style.overflow = "hidden";
 
             createPackageSlideshow(p, frame);
 
@@ -1742,28 +1355,20 @@ frame.style.overflow = "hidden";
             const n = Number(p.price);
 
             price.textContent =
-                isFreePackage(p)
-                    ? "FREE"
-                    : Number.isFinite(n)
-                        ? n.toFixed(2) + " " + (p.currency || "USD")
-                        : "តម្លៃមិនត្រឹមត្រូវ";
+                Number.isFinite(n)
+                    ? n.toFixed(2) + " " + (p.currency || "USD")
+                    : "តម្លៃមិនត្រឹមត្រូវ";
 
             const buy = document.createElement("button");
             buy.type = "button";
             buy.className = "card-buy-button";
-            buy.textContent = soldOut
-                ? "ដាច់ហើយ"
-                : isFreePackage(p) ? "FREE" : "បញ្ជាទិញ";
+            buy.textContent = soldOut ? "ដាច់ហើយ" : "បញ្ជាទិញ";
             buy.disabled = soldOut;
 
             if(!soldOut){
                 buy.addEventListener("click", e => {
                     e.stopPropagation();
-                    if(isFreePackage(p)){
-                        openRandomPrankMedia();
-                    }else{
-                        createPayment(p.id, buy, p);
-                    }
+                    createPayment(p.id, buy, p);
                 });
             }
 
@@ -1776,9 +1381,7 @@ frame.style.overflow = "hidden";
             hint.className = "product-hint";
             hint.textContent = soldOut
                 ? "កញ្ចប់នេះលក់អស់ហើយ"
-                : isFreePackage(p)
-                    ? "ចុច FREE ដើម្បីមើលរូបភាព ឬវីដេអូ"
-                    : "ចុចកញ្ចប់ដើម្បីមើលព័ត៌មានលម្អិត";
+                : "ចុចកញ្ចប់ដើម្បីមើលព័ត៌មានលម្អិត";
 
             card.append(frame, title, details, price, soldBadge, buy, hint);
 
@@ -2190,27 +1793,9 @@ function finishExpiredPurchase(serverConfirmed){
     );
 }
 
-// បិទផ្ទាំង QR។ ប្រសិនបើ QR ផុតកំណត់រួច ទើបលុប pending ចាស់
-// ដើម្បីកុំឱ្យវាត្រឡប់មកវិញក្រោយ Refresh។ ការបញ្ជាទិញមិនទាន់ផុតកំណត់
-// និងការទូទាត់ជោគជ័យ មិនត្រូវបានលុបចោលទេ។
+// ដាក់មុខងារថ្មីនៅទីនេះ
 function closeOrderPanel(){
-    const orderBox = byId("order-box");
-    const pending = getPendingPurchase();
-    const expiryTime = pending && pending.expiresAt
-        ? new Date(pending.expiresAt).getTime()
-        : NaN;
-    const statusText = (byId("order-status")?.textContent || "").trim().toUpperCase();
-    const isExpired = statusText.includes("QR EXPIRED") ||
-        (Number.isFinite(expiryTime) && Date.now() >= expiryTime &&
-         !paymentFinished);
-
-    if(isExpired){
-        stopPaymentTimers();
-        localStorage.removeItem(PENDING_PURCHASE_KEY);
-        currentPurchaseId = null;
-        serverExpiresAt = null;
-        isCheckingPayment = false;
-    }
+    const orderBox = document.getElementById("order-box");
 
     if(orderBox){
         orderBox.style.display = "none";
@@ -2353,12 +1938,6 @@ async function restorePendingPurchase(){
 
 async function createPayment(productId, button, product){
     const productToCheck = product || selectedProduct;
-
-    if(productToCheck && isFreePackage(productToCheck)){
-        await openRandomPrankMedia();
-        return;
-    }
-
     if(productToCheck && String(productToCheck.id) === String(productId) &&
        isCatalogProductSoldOut(productToCheck)){
         showMessage("កញ្ចប់នេះលក់អស់ហើយ។ សូមជ្រើសរើសកញ្ចប់ផ្សេង។", "error");
@@ -3147,20 +2726,10 @@ byId("refresh-button").addEventListener("click",loadProducts);
 byId("close-modal").addEventListener("click",closeProductModal);  
 byId("previous-image").addEventListener("click",()=>changeModalImage(-1));  
 byId("next-image").addEventListener("click",()=>changeModalImage(1));  
-byId("modal-buy-button").addEventListener("click",function(){
- if(!selectedProduct || isCatalogProductSoldOut(selectedProduct)) return;
- if(isFreePackage(selectedProduct)){
-  openRandomPrankMedia();
- }else{
-  createPayment(selectedProduct.id,this,selectedProduct);
- }
-});
-byId("prank-media-modal").addEventListener("click",closePrankMedia);
-document.addEventListener("keydown",e=>{
- if(e.key==="Escape" && byId("prank-media-modal").classList.contains("show")){
-  closePrankMedia();
- }
-});
+byId("modal-buy-button").addEventListener("click",function(){  
+ if(selectedProduct && !isCatalogProductSoldOut(selectedProduct))
+  createPayment(selectedProduct.id,this,selectedProduct);  
+});  
 byId("product-modal").addEventListener("click",e=>{  
  if(e.target===byId("product-modal"))closeProductModal();  
 });  
@@ -3369,79 +2938,5 @@ function formatEventTime(ms) {
 
 
 
-
-</script>
-
-<div id="snv-paid-counter" aria-label="ចំនួនការទិញបានបង់ប្រាក់ជោគជ័យ">
-    <span aria-hidden="true">🛒</span>
-    <span id="snv-paid-counter-number">...</span>
-</div>
-
-<div id="snv-telegram-float">
-
-    <div id="snv-telegram-menu">
-
-        <a href="https://t.me/SNV_THESPIKE"
-           target="_blank"
-           rel="noopener"
-           data-label="ក្រុមសហគមន៍">
-            <img src="telegram-logo.png" alt="Telegram Group">
-        </a>
-
-        <a href="https://t.me/sokenav04"
-           target="_blank"
-           rel="noopener"
-           data-label="Telegram ផ្ទាល់ខ្លួន">
-            <img src="telegram-logo.png" alt="Personal Telegram">
-        </a>
-
-    </div>
-
-    <button id="snv-telegram-main" type="button">
-        <img src="telegram-logo.png" alt="Telegram">
-    </button>
-
-</div>
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const mainButton = document.getElementById("snv-telegram-main");
-    const menu = document.getElementById("snv-telegram-menu");
-
-    if (mainButton && menu) {
-        mainButton.addEventListener("click", function () {
-            menu.classList.toggle("show");
-        });
-    }
-});
-</script>
-
-
-<script>
-// បង្ហាញចំនួនការទិញដែលបានផ្ទៀងផ្ទាត់ថាបង់ប្រាក់ជោគជ័យ
-async function snvRefreshPaidPurchaseCounter() {
-    const numberEl = document.getElementById("snv-paid-counter-number");
-    if (!numberEl || !window.supabase || !window.supabase.createClient) return;
-
-    try {
-        const { data, error } = await supabaseClient.rpc("snv_paid_purchase_count");
-        if (error) throw error;
-
-        const total = Number(data);
-        if (!Number.isFinite(total) || total < 0) throw new Error("Invalid purchase count");
-
-        numberEl.textContent = total.toLocaleString();
-    } catch (error) {
-        console.warn("SNV paid purchase counter:", error);
-        numberEl.textContent = "—";
-    }
-}
-
-document.addEventListener("DOMContentLoaded", function () {
-    snvRefreshPaidPurchaseCounter();
-    setInterval(snvRefreshPaidPurchaseCounter, 30000);
-});
-</script>
-
-</body>
-</html>
+</script>  </body>  
+</html>  
