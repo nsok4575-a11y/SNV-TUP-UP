@@ -209,13 +209,31 @@ function extraRenderProducts(){
     extraUpdateSelectionSummary();
 }
 
+let extraSelectionBarPlaceholder = null;
+
 function extraUpdateSelectionSummary(){
     const bar=byId("extra-selection-summary");
     if(!bar)return;
 
+    // On phones, move the bar directly under <body> so parent containers
+    // cannot clip it or change the fixed-position containing block.
+    if(window.matchMedia("(max-width:700px)").matches){
+        if(bar.parentElement !== document.body){
+            if(!extraSelectionBarPlaceholder){
+                extraSelectionBarPlaceholder=document.createComment("extra-selection-summary-position");
+                bar.parentNode.insertBefore(extraSelectionBarPlaceholder,bar);
+            }
+            document.body.appendChild(bar);
+        }
+    }else if(extraSelectionBarPlaceholder && extraSelectionBarPlaceholder.parentNode){
+        extraSelectionBarPlaceholder.parentNode.insertBefore(bar,extraSelectionBarPlaceholder);
+        extraSelectionBarPlaceholder.remove();
+        extraSelectionBarPlaceholder=null;
+    }
+
     const count=extraSelectedProducts.length;
     if(count===0){
-        bar.style.display="none";
+        bar.classList.remove("is-visible");
         document.body.classList.remove("extra-has-selection");
         return;
     }
@@ -234,7 +252,7 @@ function extraUpdateSelectionSummary(){
         (currency==="USD"?"":" "+currency);
     byId("extra-selection-products").textContent="Product: "+products;
 
-    bar.style.display="flex";
+    bar.classList.add("is-visible");
     document.body.classList.add("extra-has-selection");
 }
 
@@ -1153,13 +1171,16 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
  box-shadow:0 -5px 22px rgba(0,0,0,.35);
  z-index:999;
 }
+.extra-selection-summary.is-visible{
+ display:flex;
+}
 .extra-selection-details{min-width:0;flex:1}
 .extra-selection-total{color:#62e6a5;font-size:17px;font-weight:800;margin-bottom:5px}
 .extra-selection-products{color:#e1e6f5;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 #extra-selection-next{flex:0 0 auto;min-width:92px}
 @media(max-width:700px){
  .extra-selection-summary{
-  position:fixed;
+  position:fixed !important;
   left:12px;
   right:12px;
   bottom:calc(12px + env(safe-area-inset-bottom));
@@ -1167,7 +1188,8 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
   max-width:none;
   min-height:64px;
   box-sizing:border-box;
-  display:flex;
+  /* Keep hidden until at least one package is selected.
+     .is-visible controls display:flex for both mobile and desktop. */
   flex-direction:row;
   flex-wrap:nowrap;
   align-items:center;
@@ -1594,7 +1616,7 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
    <div class="extra-grid" id="extra-products-grid">  
     <p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>  
    </div>
-   <div id="extra-selection-summary" class="extra-selection-summary" style="display:none;" aria-live="polite">
+   <div id="extra-selection-summary" class="extra-selection-summary" aria-live="polite">
     <div class="extra-selection-details">
      <div id="extra-selection-total" class="extra-selection-total"></div>
      <div id="extra-selection-products" class="extra-selection-products"></div>
