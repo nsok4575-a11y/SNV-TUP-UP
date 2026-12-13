@@ -844,13 +844,7 @@ byId("extra-done-button").addEventListener("click",extraClosePaidPanel);
     color: #ffd45c;
 }
 *{box-sizing:border-box}  
-body{
-    margin:0;
-    padding:12px;
-    background:#050812 url("volleyball-bg.png") center center / cover fixed no-repeat;
-    color:#fff;
-    font-family:Arial,sans-serif;
-}  
+body{margin:0;padding:12px;background:#10131e;color:#fff;font-family:Arial,sans-serif}  
 .container{max-width:650px;margin:auto}  
 header{text-align:left;padding:48px 0 0;background:transparent;border:0;border-radius:0;margin-bottom:18px;position:relative;box-shadow:none}  
 button{width:100%;border:0;border-radius:8px;padding:10px 7px;background:#6558e8;color:#fff;font-size:13px;font-weight:bold;cursor:pointer}  
@@ -1469,6 +1463,55 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     font-weight: bold;
     cursor: pointer;
 }
+/* SNV glassmorphism package cards: visual-only styling */
+.packages-panel,
+#extra-shop-view {
+    background: rgba(8, 14, 27, .48);
+    border: 1px solid rgba(190, 215, 255, .22);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255,255,255,.10);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+.product-card,
+.extra-card {
+    position: relative;
+    background: rgba(17, 27, 45, .48);
+    border: 1px solid rgba(205, 225, 255, .28);
+    border-radius: 12px;
+    box-shadow: 0 7px 18px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.14);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+    transition: background .18s ease, border-color .18s ease;
+}
+.product-card:active,
+.extra-card:active {
+    background: rgba(30, 48, 75, .62);
+    border-color: rgba(255, 211, 78, .55);
+}
+.product-image-frame,
+.extra-image-frame,
+.extra-card img {
+    border: 1px solid rgba(205, 225, 255, .25);
+    background: rgba(5, 10, 20, .38);
+}
+.product-title,
+.extra-card-title {
+    color: #f5f7ff;
+    text-shadow: 0 1px 5px rgba(0,0,0,.65);
+}
+.product-details { text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.product-price,
+.extra-card-price {
+    text-shadow: 0 1px 5px rgba(0,0,0,.55);
+}
+@media (hover:hover) {
+    .product-card:hover,
+    .extra-card:hover {
+        background: rgba(28, 43, 67, .62);
+        border-color: rgba(255, 211, 78, .48);
+    }
+}
+
 </style> 
 
 
