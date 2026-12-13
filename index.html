@@ -1748,7 +1748,7 @@ const SUPABASE_URL="https://ckqfewtvpirmxcanmyiu.supabase.co";
 const SUPABASE_KEY="sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";  
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-// Load and rotate the five Main Banner images from Supabase.
+// Load and rotate the Main Banner images from Supabase, with safe retries.
 (function initSNVMainBanner(){
     const section = document.getElementById("snv-event-banner");
     const track = document.getElementById("snv-banner-track");
@@ -1756,18 +1756,36 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
     let currentIndex = 0;
     let rotateTimer = null;
+    let retryTimer = null;
+    let loading = false;
+    let imageRetryCount = 0;
+
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     async function load(){
+        if (loading) return;
+        loading = true;
+        let banners = [];
         try{
-            const {data,error} = await supabaseClient
-                .from("snv_event_banners")
-                .select("image_url,sort_order")
-                .eq("event_code","MAIN_BANNER")
-                .eq("is_active",true)
-                .order("sort_order",{ascending:true});
-            if(error) throw error;
+            let result = null;
+            // Retry temporary network/API failures instead of hiding the banner immediately.
+            for(let attempt = 0; attempt < 3; attempt++){
+                try{
+                    result = await supabaseClient
+                        .from("snv_event_banners")
+                        .select("image_url,sort_order")
+                        .eq("event_code","MAIN_BANNER")
+                        .eq("is_active",true)
+                        .order("sort_order",{ascending:true});
+                    if(!result.error) break;
+                    throw result.error;
+                }catch(requestError){
+                    if(attempt === 2) throw requestError;
+                    await wait(1000 * (attempt + 1));
+                }
+            }
 
-            const banners = (data || []).filter(item =>
+            banners = (result?.data || []).filter(item =>
                 item && typeof item.image_url === "string" &&
                 /^https?:\/\//i.test(item.image_url.trim())
             );
@@ -1784,6 +1802,15 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
                 img.src = item.image_url.trim();
                 img.alt = "SNV Main Banner " + (index + 1);
                 img.loading = index === 0 ? "eager" : "lazy";
+                img.onerror = () => {
+                    // If the first banner image fails temporarily, try loading the list again.
+                    if(index === 0 && imageRetryCount < 2){
+                        imageRetryCount++;
+                        clearTimeout(retryTimer);
+                        retryTimer = setTimeout(load, 2500);
+                    }
+                };
+                img.onload = () => { if(index === 0) imageRetryCount = 0; };
                 slide.appendChild(img);
                 track.appendChild(slide);
             });
@@ -1795,8 +1822,6 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
             if(rotateTimer) clearInterval(rotateTimer);
             if(banners.length > 1){
-                // Add a copy of the first banner so the last-to-first move
-                // continues forward. Reset invisibly after reaching the copy.
                 const firstSlideClone = track.children[0].cloneNode(true);
                 firstSlideClone.querySelector("img").alt = "SNV Main Banner 1";
                 track.appendChild(firstSlideClone);
@@ -1806,7 +1831,7 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
                     track.style.transition = "none";
                     currentIndex = 0;
                     track.style.transform = "translateX(0%)";
-                    track.offsetHeight; // Apply the reset before restoring animation.
+                    track.offsetHeight;
                     track.style.transition = "transform 0.45s ease";
                 });
 
@@ -1817,10 +1842,19 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
             }
         }catch(error){
             console.warn("SNV Main Banner load:",error);
-            section.style.display = "none";
+            // Keep the banner area available for a later retry; retry automatically.
+            if(!track.children.length) section.style.display = "none";
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(load, 8000);
+        }finally{
+            loading = false;
         }
     }
 
+    window.addEventListener("online", load);
+    document.addEventListener("visibilitychange",()=>{
+        if(document.visibilityState === "visible" && !track.children.length) load();
+    });
     load();
 })();
 
