@@ -335,6 +335,7 @@ document.body.style.overflow="";
 }
 function extraClosePayment(){
     byId("extra-payment-box").style.display = "none";
+    document.body.classList.remove("extra-payment-open");
 }
 function extraSavePending(p){
 localStorage.setItem(EXTRA_PENDING_KEY,JSON.stringify(p));
@@ -681,6 +682,7 @@ async function extraCreatePayment(){
             "Game UID: "+uid+" | Game Email: "+email;
 
         byId("extra-payment-box").style.display="block";
+        document.body.classList.add("extra-payment-open");
         extraCloseBuy();
 
         const expiry=pay.expires_at ||
@@ -724,6 +726,7 @@ function extraRestorePending(){
 
     byId("extra-done-button").style.display="none";
     byId("extra-payment-box").style.display="block";
+    document.body.classList.add("extra-payment-open");
     byId("extra-receipt").textContent=p.receiptCode||"-";
 
     let productText="-";
@@ -762,6 +765,7 @@ return;
 }
 extraStopTimers();
 byId("extra-payment-box").style.display="none";
+document.body.classList.remove("extra-payment-open");
 localStorage.removeItem(EXTRA_PENDING_KEY);
 extraPurchaseId=null;
 extraExpiry=null;
@@ -1574,6 +1578,14 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     box-shadow: none !important;
 }
 
+
+/* Hide the floating selected-total bar while the KHQR payment panel is open. */
+body.extra-payment-open #extra-selection-summary{
+    display:none !important;
+}
+body.extra-payment-open{
+    padding-bottom:7px !important;
+}
 
 /* Align Extra package purchase buttons across cards in the same grid row. */
 #extra-products-grid {
