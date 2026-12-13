@@ -1538,6 +1538,39 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     }
 }
 
+
+
+/* SNV: make website panels fully transparent while keeping their contents opaque. */
+.packages-panel,
+.product-card,
+.modal-content,
+.history-panel,
+.history-item,
+.notice,
+.order-box,
+.delivery-box,
+.delivery-line,
+#extra-shop-view,
+.extra-card,
+#extra-payment-box,
+.correction-order-summary,
+.correction-field-row,
+.correction-field-row.requested,
+.completion-message,
+#snv-paid-counter {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+}
+
+/* Remove the dark fill on panel active states too. */
+.product-card:active {
+    background: transparent !important;
+}
+
 </style> 
 
 
