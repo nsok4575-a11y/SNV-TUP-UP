@@ -1774,7 +1774,8 @@ const SUPABASE_URL="https://ckqfewtvpirmxcanmyiu.supabase.co";
 const SUPABASE_KEY="sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";  
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-// Load and rotate the Main Banner images from Supabase, with safe retries.
+// Load and rotate the Main Banner images from Supabase.
+// Re-check and resume whenever the visitor returns to this page.
 (function initSNVMainBanner(){
     const section = document.getElementById("snv-event-banner");
     const track = document.getElementById("snv-banner-track");
@@ -1785,16 +1786,44 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
     let retryTimer = null;
     let loading = false;
     let imageRetryCount = 0;
+    let lastResumeAt = 0;
+    let bannerCount = 0;
 
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+    function stopRotation(){
+        if(rotateTimer){
+            clearInterval(rotateTimer);
+            rotateTimer = null;
+        }
+    }
+
+    function startRotation(){
+        stopRotation();
+        if(document.visibilityState === "hidden" || bannerCount <= 1) return;
+
+        rotateTimer = setInterval(()=>{
+            if(document.visibilityState === "hidden") return;
+            currentIndex += 1;
+            track.style.transform = "translateX(-" + (currentIndex * 100) + "%)";
+        }, 4000);
+    }
+
+    function handleTransitionEnd(event){
+        if(event.propertyName !== "transform" || currentIndex !== bannerCount) return;
+        track.style.transition = "none";
+        currentIndex = 0;
+        track.style.transform = "translateX(0%)";
+        track.offsetHeight;
+        track.style.transition = "transform 0.45s ease";
+    }
+
     async function load(){
-        if (loading) return;
+        if(loading) return;
         loading = true;
-        let banners = [];
+
         try{
             let result = null;
-            // Retry temporary network/API failures instead of hiding the banner immediately.
             for(let attempt = 0; attempt < 3; attempt++){
                 try{
                     result = await supabaseClient
@@ -1811,64 +1840,68 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
                 }
             }
 
-            banners = (result?.data || []).filter(item =>
+            const banners = (result?.data || []).filter(item =>
                 item && typeof item.image_url === "string" &&
                 /^https?:\/\//i.test(item.image_url.trim())
             );
+
+            // Do not erase a previously displayed banner because a request
+            // temporarily returned no rows. Keep the old display and retry.
             if(!banners.length){
-                section.style.display = "none";
+                if(!track.children.length) section.style.display = "none";
+                clearTimeout(retryTimer);
+                retryTimer = setTimeout(load, 8000);
                 return;
             }
 
-            track.innerHTML = "";
+            const fragment = document.createDocumentFragment();
             banners.forEach((item,index)=>{
                 const slide = document.createElement("div");
                 slide.className = "snv-banner-slide";
+
                 const img = document.createElement("img");
                 img.src = item.image_url.trim();
                 img.alt = "SNV Main Banner " + (index + 1);
                 img.loading = index === 0 ? "eager" : "lazy";
                 img.onerror = () => {
-                    // If the first banner image fails temporarily, try loading the list again.
-                    if(index === 0 && imageRetryCount < 2){
+                    if(index === 0 && imageRetryCount < 3){
                         imageRetryCount++;
                         clearTimeout(retryTimer);
                         retryTimer = setTimeout(load, 2500);
                     }
                 };
-                img.onload = () => { if(index === 0) imageRetryCount = 0; };
+                img.onload = () => {
+                    if(index === 0) imageRetryCount = 0;
+                };
+
                 slide.appendChild(img);
-                track.appendChild(slide);
+                fragment.appendChild(slide);
             });
 
+            bannerCount = banners.length;
+            if(bannerCount > 1){
+                const firstSlideClone = fragment.firstElementChild.cloneNode(true);
+                firstSlideClone.querySelector("img").alt = "SNV Main Banner 1";
+                fragment.appendChild(firstSlideClone);
+            }
+
+            track.replaceChildren(fragment);
             currentIndex = 0;
             track.style.transition = "transform 0.45s ease";
             track.style.transform = "translateX(0%)";
             section.style.display = "block";
 
-            if(rotateTimer) clearInterval(rotateTimer);
-            if(banners.length > 1){
-                const firstSlideClone = track.children[0].cloneNode(true);
-                firstSlideClone.querySelector("img").alt = "SNV Main Banner 1";
-                track.appendChild(firstSlideClone);
+            // Register only one transition handler; avoid stacking handlers
+            // every time the banner is reloaded after returning to the page.
+            track.removeEventListener("transitionend", handleTransitionEnd);
+            track.addEventListener("transitionend", handleTransitionEnd);
 
-                track.addEventListener("transitionend",(event)=>{
-                    if(event.propertyName !== "transform" || currentIndex !== banners.length) return;
-                    track.style.transition = "none";
-                    currentIndex = 0;
-                    track.style.transform = "translateX(0%)";
-                    track.offsetHeight;
-                    track.style.transition = "transform 0.45s ease";
-                });
-
-                rotateTimer = setInterval(()=>{
-                    currentIndex += 1;
-                    track.style.transform = "translateX(-" + (currentIndex * 100) + "%)";
-                }, 4000);
-            }
+            clearTimeout(retryTimer);
+            retryTimer = null;
+            startRotation();
         }catch(error){
             console.warn("SNV Main Banner load:",error);
-            // Keep the banner area available for a later retry; retry automatically.
+            // Keep an already visible banner in place during temporary errors.
             if(!track.children.length) section.style.display = "none";
             clearTimeout(retryTimer);
             retryTimer = setTimeout(load, 8000);
@@ -1877,10 +1910,33 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
         }
     }
 
-    window.addEventListener("online", load);
+    function resumeBanner(){
+        if(document.visibilityState === "hidden") return;
+
+        const now = Date.now();
+        // Several browsers fire pageshow, focus and visibilitychange together.
+        if(now - lastResumeAt < 1500){
+            startRotation();
+            return;
+        }
+        lastResumeAt = now;
+
+        // Always refresh the banner list on return, including bfcache restores.
+        load();
+    }
+
+    window.addEventListener("online", resumeBanner);
+    window.addEventListener("pageshow", resumeBanner);
+    window.addEventListener("focus", resumeBanner);
+
     document.addEventListener("visibilitychange",()=>{
-        if(document.visibilityState === "visible" && !track.children.length) load();
+        if(document.visibilityState === "hidden"){
+            stopRotation();
+        }else{
+            resumeBanner();
+        }
     });
+
     load();
 })();
 
