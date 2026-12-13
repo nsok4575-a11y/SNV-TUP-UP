@@ -649,12 +649,13 @@ byId("extra-done-button").addEventListener("click",extraClosePaidPanel);
 *{box-sizing:border-box}  
 body{margin:0;padding:12px;background:#10131e;color:#fff;font-family:Arial,sans-serif}  
 .container{max-width:650px;margin:auto}  
-header{text-align:center;padding:20px 10px;background:linear-gradient(135deg,#29285c,#10131e);border:1px solid #44416f;border-radius:16px;margin-bottom:18px;position:relative}  
-header h1{margin:0 0 8px;font-size:23px}  
-header p{margin:0;color:#bfc6df;font-size:13px}  
+header{text-align:left;padding:48px 0 0;background:transparent;border:0;border-radius:0;margin-bottom:18px;position:relative;box-shadow:none}  
 button{width:100%;border:0;border-radius:8px;padding:10px 7px;background:#6558e8;color:#fff;font-size:13px;font-weight:bold;cursor:pointer}  
 button:disabled{opacity:.55;cursor:not-allowed}  
-.history-open{position:absolute;left:10px;top:10px;width:38px;height:38px;padding:0;border-radius:50%;background:#303950;font-size:23px}  
+.snv-header-controls{display:flex;align-items:center;gap:10px;min-height:42px;margin:0 0 10px;position:relative;z-index:3}
+.snv-menu-toggle,.history-open{width:40px;height:40px;flex:0 0 40px;padding:0;border-radius:9px;background:#303950;border:1px solid #59647d;color:#fff;font-size:24px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.28)}
+.history-open{display:none}
+.snv-header-logo{display:block;width:42px;height:42px;flex:0 0 42px;object-fit:contain;border-radius:8px}  
 .section-title{font-size:18px;margin:18px 0 12px}  
 .packages-panel{background:#1b2030;border:1px solid #6558e8;border-radius:14px;padding:8px;overflow:hidden}  
 .products-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}  
@@ -1059,18 +1060,85 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     color: #62e6a5;
     font-variant-numeric: tabular-nums;
 }
+/* SNV EVENT BANNER */
+.snv-event-banner {
+    width: 100%;
+    margin: 0 auto;
+    overflow: hidden;
+    position: relative;
+    border-radius: 12px;
+    background: transparent;
+    line-height: 0;
+}
 
+.snv-banner-track {
+    display: flex;
+    width: 100%;
+    transition: transform 0.45s ease;
+    touch-action: pan-y;
+}
+
+.snv-banner-slide {
+    min-width: 100%;
+    position: relative;
+    /* Match the 16:9 banner artwork so the full image remains visible. */
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #000;
+}
+
+/* Light sweep matching the product-card image effect. */
+.snv-banner-slide::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -30%;
+    width: 12%;
+    height: 100%;
+    background: linear-gradient(110deg, transparent, rgba(255,255,255,0.22), transparent);
+    transform: skewX(-20deg);
+    animation: snvLightSweep 3s infinite;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.snv-banner-slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.snv-banner-buy {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #f5b51b;
+    color: #171717;
+    font-weight: bold;
+    cursor: pointer;
+}
 </style> 
+
 
  </head>  
 <body>  
 <main class="container">  
 <header>  
-<button type="button" class="history-open" id="open-history" title="ប្រវត្តិការទិញ">⟳</button>  
-
-<h1>SNV Game Top-up</h1>  
-<p>ជ្រើសរើសកញ្ចប់ដែលអ្នកចង់បាន</p>  
-</header>  <div class="modal" id="extra-image-modal">  
+<div class="snv-header-controls">
+  <button type="button" class="snv-menu-toggle" id="snv-menu-toggle" title="ម៉ឺនុយ">☰</button>
+  <button type="button" class="history-open" id="open-history" title="ប្រវត្តិការទិញ">⟳</button>
+  <img class="snv-header-logo" src="./logo.jpg" alt="Game logo">
+</div>
+<!-- MAIN BANNER: នៅក្រោមសញ្ញាម៉ឺនុយ និង Logo -->
+<section id="snv-event-banner" class="snv-event-banner" style="display:none;">
+  <div class="snv-banner-track" id="snv-banner-track"></div>
+</section>
+</header>
+  <div class="modal" id="extra-image-modal">  
  <div class="modal-content extra-image-content">  
   <div class="modal-header">  
    <h3 id="extra-image-preview-title">រូបភាព</h3>  
@@ -1271,6 +1339,82 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 const SUPABASE_URL="https://ckqfewtvpirmxcanmyiu.supabase.co";  
 const SUPABASE_KEY="sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";  
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+// Load and rotate the five Main Banner images from Supabase.
+(function initSNVMainBanner(){
+    const section = document.getElementById("snv-event-banner");
+    const track = document.getElementById("snv-banner-track");
+    if (!section || !track) return;
+
+    let currentIndex = 0;
+    let rotateTimer = null;
+
+    async function load(){
+        try{
+            const {data,error} = await supabaseClient
+                .from("snv_event_banners")
+                .select("image_url,sort_order")
+                .eq("event_code","MAIN_BANNER")
+                .eq("is_active",true)
+                .order("sort_order",{ascending:true});
+            if(error) throw error;
+
+            const banners = (data || []).filter(item =>
+                item && typeof item.image_url === "string" &&
+                /^https?:\/\//i.test(item.image_url.trim())
+            );
+            if(!banners.length){
+                section.style.display = "none";
+                return;
+            }
+
+            track.innerHTML = "";
+            banners.forEach((item,index)=>{
+                const slide = document.createElement("div");
+                slide.className = "snv-banner-slide";
+                const img = document.createElement("img");
+                img.src = item.image_url.trim();
+                img.alt = "SNV Main Banner " + (index + 1);
+                img.loading = index === 0 ? "eager" : "lazy";
+                slide.appendChild(img);
+                track.appendChild(slide);
+            });
+
+            currentIndex = 0;
+            track.style.transition = "transform 0.45s ease";
+            track.style.transform = "translateX(0%)";
+            section.style.display = "block";
+
+            if(rotateTimer) clearInterval(rotateTimer);
+            if(banners.length > 1){
+                // Add a copy of the first banner so the last-to-first move
+                // continues forward. Reset invisibly after reaching the copy.
+                const firstSlideClone = track.children[0].cloneNode(true);
+                firstSlideClone.querySelector("img").alt = "SNV Main Banner 1";
+                track.appendChild(firstSlideClone);
+
+                track.addEventListener("transitionend",(event)=>{
+                    if(event.propertyName !== "transform" || currentIndex !== banners.length) return;
+                    track.style.transition = "none";
+                    currentIndex = 0;
+                    track.style.transform = "translateX(0%)";
+                    track.offsetHeight; // Apply the reset before restoring animation.
+                    track.style.transition = "transform 0.45s ease";
+                });
+
+                rotateTimer = setInterval(()=>{
+                    currentIndex += 1;
+                    track.style.transform = "translateX(-" + (currentIndex * 100) + "%)";
+                }, 4000);
+            }
+        }catch(error){
+            console.warn("SNV Main Banner load:",error);
+            section.style.display = "none";
+        }
+    }
+
+    load();
+})();
 
 // Load FREE media list before the user taps, so video playback can start
 // directly inside the tap action with sound when the browser permits it.
@@ -3169,7 +3313,15 @@ document.addEventListener("keydown",e=>{
 byId("product-modal").addEventListener("click",e=>{  
  if(e.target===byId("product-modal"))closeProductModal();  
 });  
-byId("open-history").addEventListener("click",openHistoryModal);  
+byId("snv-menu-toggle").addEventListener("click",()=>{
+ byId("snv-menu-toggle").style.display="none";
+ byId("open-history").style.display="block";
+});
+byId("open-history").addEventListener("click",()=>{
+ byId("open-history").style.display="none";
+ byId("snv-menu-toggle").style.display="block";
+ openHistoryModal();
+});  
 byId("close-history").addEventListener("click",closeHistoryModal);  
 byId("history-modal").addEventListener("click",e=>{  
  if(e.target===byId("history-modal"))closeHistoryModal();  
