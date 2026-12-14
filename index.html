@@ -1449,6 +1449,56 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     color: #62e6a5;
     font-variant-numeric: tabular-nums;
 }
+
+#snv-bakong-quota-number {
+    color: #ffd479;
+    font-variant-numeric: tabular-nums;
+}
+#snv-maintenance-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    min-height: 100vh;
+    padding: 24px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #fff;
+    background:
+      radial-gradient(circle at top, rgba(103,86,232,.24), transparent 48%),
+      linear-gradient(145deg, #080b16, #15152b 60%, #090d18);
+    font-family: inherit;
+}
+#snv-maintenance-screen .snv-maintenance-card {
+    width: min(100%, 520px);
+    padding: 32px 24px;
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 22px;
+    background: rgba(20,24,43,.92);
+    box-shadow: 0 18px 60px rgba(0,0,0,.4);
+}
+#snv-maintenance-screen .snv-maintenance-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+}
+#snv-maintenance-screen h1 {
+    margin: 0 0 12px;
+    color: #ffd479;
+    font-size: clamp(23px, 5vw, 32px);
+}
+#snv-maintenance-screen p {
+    color: #d7d9e8;
+    line-height: 1.8;
+    margin: 8px 0;
+}
+#snv-maintenance-screen .snv-maintenance-small {
+    color: #9da5bd;
+    font-size: 13px;
+    margin-top: 18px;
+}
+
 /* SNV EVENT BANNER */
 .snv-event-banner {
     width: 100%;
@@ -1645,7 +1695,16 @@ body.extra-payment-open{
 
 
  </head>  
-<body>  
+<body>
+<div id="snv-maintenance-screen" role="status" aria-live="polite">
+  <div class="snv-maintenance-card">
+    <div class="snv-maintenance-icon">🛠️</div>
+    <h1>គេហទំព័រកំពុងផ្អាកបណ្ដោះអាសន្ន</h1>
+    <p>ប្រព័ន្ធកំពុងរង់ចាំកូតផ្ទៀងផ្ទាត់ការទូទាត់ Bakong ក្នុងរយៈពេល 24 ម៉ោង។</p>
+    <p>សូមអភ័យទោសចំពោះការរអាក់រអួល។ គេហទំព័រនឹងបើកដំណើរការឡើងវិញដោយស្វ័យប្រវត្តិ នៅពេលកូតមានសល់។</p>
+    <p id="snv-maintenance-retry" class="snv-maintenance-small">កំពុងពិនិត្យស្ថានភាព...</p>
+  </div>
+</div>
 <main class="container">  
 <header>  
 <div class="snv-header-controls">
@@ -4156,9 +4215,12 @@ function formatEventTime(ms) {
 
 </script>
 
-<div id="snv-paid-counter" aria-label="ចំនួនការទិញបានបង់ប្រាក់ជោគជ័យ">
+<div id="snv-paid-counter" aria-label="ចំនួនការទិញបានបង់ប្រាក់ជោគជ័យ និងការប្រើប្រាស់ Bakong">
     <span aria-hidden="true">🛒</span>
     <span id="snv-paid-counter-number">...</span>
+    <span aria-hidden="true" style="opacity:.65">|</span>
+    <span aria-hidden="true">🏦</span>
+    <span id="snv-bakong-quota-number" title="ការប្រើប្រាស់ Bakong ក្នុង 24 ម៉ោង">...</span>
 </div>
 
 <div id="snv-telegram-float">
@@ -4200,6 +4262,82 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 
+
+<script>
+// SNV Bakong quota monitor + public website maintenance gate.
+// This reads only aggregate quota data from the public status Edge Function.
+(function snvBakongQuotaMonitor() {
+    const quotaEl = document.getElementById("snv-bakong-quota-number");
+    const maintenanceEl = document.getElementById("snv-maintenance-screen");
+    const retryEl = document.getElementById("snv-maintenance-retry");
+    if (!maintenanceEl) return;
+
+    let isMaintenance = false;
+    let requestRunning = false;
+
+    function setMaintenance(enabled, retryAt) {
+        isMaintenance = !!enabled;
+        maintenanceEl.style.display = isMaintenance ? "flex" : "none";
+
+        // Keep the public storefront hidden while maintenance is active.
+        const main = document.querySelector("body > main.container");
+        const counter = document.getElementById("snv-paid-counter");
+        const telegram = document.getElementById("snv-telegram-float");
+        if (main) main.style.display = isMaintenance ? "none" : "";
+        if (counter) counter.style.display = isMaintenance ? "none" : "inline-flex";
+        if (telegram) telegram.style.display = isMaintenance ? "none" : "";
+
+        if (retryEl) {
+            if (retryAt) {
+                const date = new Date(retryAt);
+                retryEl.textContent = Number.isNaN(date.getTime())
+                    ? "ប្រព័ន្ធនឹងពិនិត្យស្ថានភាពឡើងវិញដោយស្វ័យប្រវត្តិ។"
+                    : "រំពឹងថាកូតានឹងមានសល់វិញប្រហែល៖ " +
+                      date.toLocaleString("km-KH");
+            } else {
+                retryEl.textContent = "ប្រព័ន្ធនឹងពិនិត្យស្ថានភាពឡើងវិញដោយស្វ័យប្រវត្តិ។";
+            }
+        }
+    }
+
+    async function refresh() {
+        if (requestRunning || !window.supabase || !window.supabase.createClient) return;
+        requestRunning = true;
+        try {
+            const { data, error } = await supabaseClient.functions.invoke(
+                "snv-bakong-quota-status",
+                { body: {} }
+            );
+            if (error) throw error;
+
+            const status = data && (data.data || data);
+            if (!status || typeof status.remaining !== "number") {
+                throw new Error("Invalid Bakong quota status response");
+            }
+
+            if (quotaEl) {
+                quotaEl.textContent = status.used + "/" + status.limit;
+                quotaEl.title = "Bakong: បានប្រើ " + status.used +
+                    " ក្នុង " + status.limit + " ដង / 24 ម៉ោង";
+            }
+
+            setMaintenance(status.remaining <= 0, status.retry_at || null);
+        } catch (error) {
+            console.warn("SNV Bakong quota status:", error);
+            // Do not shut down the storefront merely because the status service
+            // is temporarily unreachable. Backend purchase gates remain required.
+            if (quotaEl) quotaEl.textContent = "—";
+        } finally {
+            requestRunning = false;
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        refresh();
+        setInterval(refresh, 20000);
+    });
+})();
+</script>
 
 <script>
 // បង្ហាញចំនួនការទិញដែលបានផ្ទៀងផ្ទាត់ថាបង់ប្រាក់ជោគជ័យ
