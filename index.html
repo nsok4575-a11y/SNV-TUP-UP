@@ -4315,13 +4315,19 @@ document.addEventListener("DOMContentLoaded", function () {
                 throw new Error("Invalid Bakong quota status response");
             }
 
+            // បង្ហាញចំនួនកូតាដែលនៅសល់ / កូតាអតិបរមា
             if (quotaEl) {
-                quotaEl.textContent = status.used + "/" + status.limit;
-                quotaEl.title = "Bakong: បានប្រើ " + status.used +
+                quotaEl.textContent = status.remaining + "/" + status.limit;
+                quotaEl.title = "Bakong: នៅសល់ " + status.remaining +
                     " ក្នុង " + status.limit + " ដង / 24 ម៉ោង";
             }
 
-            setMaintenance(status.remaining <= 0, status.retry_at || null);
+            // បិទហាងសាធារណៈនៅពេលកូតាអស់ ហើយបើកវិញដោយស្វ័យប្រវត្តិ
+            // នៅពេលមានកូតានៅសល់។
+            setMaintenance(
+                status.available === false || status.remaining <= 0,
+                status.retry_at || null
+            );
         } catch (error) {
             console.warn("SNV Bakong quota status:", error);
             // Do not shut down the storefront merely because the status service
