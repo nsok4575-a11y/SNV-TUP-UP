@@ -386,9 +386,6 @@ function extraStartCountdown(){
             byId("extra-order-status").textContent = "QR EXPIRED";
             byId("extra-countdown").textContent = "ផុតកំណត់";
 
-            // ផ្ទៀងផ្ទាត់ចុងក្រោយក្រោយផុតកំណត់
-            await extraVerify();
-
             byId("extra-payment-box").style.display = "none";
         }
     };
@@ -1699,10 +1696,10 @@ body.extra-payment-open{
 <div id="snv-maintenance-screen" role="status" aria-live="polite">
   <div class="snv-maintenance-card">
     <div class="snv-maintenance-icon">🛠️</div>
-    <h1>គេហទំព័រកំពុងផ្អាកបណ្ដោះអាសន្ន</h1>
-    <p>ប្រព័ន្ធកំពុងរង់ចាំកូតផ្ទៀងផ្ទាត់ការទូទាត់ Bakong ក្នុងរយៈពេល 24 ម៉ោង។</p>
-    <p>សូមអភ័យទោសចំពោះការរអាក់រអួល។ គេហទំព័រនឹងបើកដំណើរការឡើងវិញដោយស្វ័យប្រវត្តិ នៅពេលកូតមានសល់។</p>
-    <p id="snv-maintenance-retry" class="snv-maintenance-small">កំពុងពិនិត្យស្ថានភាព...</p>
+    <h1>គេហទំព័រកំពុងថែទាំ</h1>
+    <p>ប្រព័ន្ធទូទាត់ប្រាក់កំពុងផ្អាកបណ្ដោះអាសន្ន។</p>
+    <p>សូមអភ័យទោសចំពោះការរអាក់រអួល។ យើងកំពុងដោះស្រាយបញ្ហាប្រព័ន្ធ។ សូមព្យាយាមម្ដងទៀតនៅពេលក្រោយ។</p>
+    <p id="snv-maintenance-retry" class="snv-maintenance-small">សូមអរគុណចំពោះការយោគយល់។</p>
   </div>
 </div>
 <main class="container">  
@@ -4315,17 +4312,16 @@ document.addEventListener("DOMContentLoaded", function () {
                 throw new Error("Invalid Bakong quota status response");
             }
 
-            // បង្ហាញចំនួនកូតាដែលនៅសល់ / កូតាអតិបរមា
             if (quotaEl) {
-                quotaEl.textContent = status.remaining + "/" + status.limit;
-                quotaEl.title = "Bakong: នៅសល់ " + status.remaining +
+                quotaEl.textContent = status.used + "/" + status.limit;
+                quotaEl.title = "Bakong: បានប្រើ " + status.used +
                     " ក្នុង " + status.limit + " ដង / 24 ម៉ោង";
             }
 
-            // បិទហាងសាធារណៈនៅពេលកូតាអស់ ហើយបើកវិញដោយស្វ័យប្រវត្តិ
-            // នៅពេលមានកូតានៅសល់។
+            // Close only when the shared Bakong verification quota is exhausted.
+            // The quota status endpoint is read-only and does not consume quota.
             setMaintenance(
-                status.available === false || status.remaining <= 0,
+                status.remaining <= 0,
                 status.retry_at || null
             );
         } catch (error) {
@@ -4339,6 +4335,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     document.addEventListener("DOMContentLoaded", function () {
+        // Keep the storefront visible until the first real quota status arrives.
+        // If the quota is exhausted, refresh() will show the maintenance screen.
+        setMaintenance(false, null);
         refresh();
         setInterval(refresh, 20000);
     });
