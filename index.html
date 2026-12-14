@@ -215,6 +215,14 @@ function extraUpdateSelectionSummary(){
     const bar=byId("extra-selection-summary");
     if(!bar)return;
 
+    // កុំឱ្យ class ចាស់លាក់ផ្ទាំងជ្រើសរើស TOP UP
+    // បើផ្ទាំង KHQR របស់ TOP UP មិនបានបើកទេ។
+    const paymentBox=byId("extra-payment-box");
+    const paymentIsOpen=paymentBox && paymentBox.style.display==="block";
+    if(!paymentIsOpen){
+        document.body.classList.remove("extra-payment-open");
+    }
+
     // On phones, move the bar directly under <body> so parent containers
     // cannot clip it or change the fixed-position containing block.
     if(window.matchMedia("(max-width:700px)").matches){
@@ -510,15 +518,25 @@ async function extraCreatePayment(){
         extraMsg("សូមជ្រើសរើសចន្លោះពី ១ ដល់ ១០ កញ្ចប់។");
         return;
     }
+const uid=byId("extra-game-uid").value.trim();
+const email=byId("extra-game-email").value.trim();
+const accountId=byId("extra-game-case").value.trim();
+const securityCode=byId("extra-game-reference").value.trim();
 
-    const uid=byId("extra-game-uid").value.trim();
-    const email=byId("extra-game-email").value.trim();
+if(!uid || !email || !accountId || !securityCode){
+    extraMsg("សូមបំពេញព័ត៌មានទាំង ៤ មុខឱ្យបានគ្រប់គ្រាន់៖ Game UID, Gmail, លេខសម្គាល់គណនី និងលេខកូដសុវត្ថិភាព។");
+    return;
+}
 
-    if(!uid || !email){
-        extraMsg("សូមបំពេញ Game UID និង Game Email ជាមុនសិន។");
-        return;
-    }
+if(!/^\d{8}$/.test(securityCode)){
+    extraMsg("លេខកូដសុវត្ថិភាពត្រូវមាន ៨ ខ្ទង់ជាលេខប៉ុណ្ណោះ។");
+    return;
+}
 
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
+    return;
+}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
         extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
         return;
@@ -608,8 +626,8 @@ async function extraCreatePayment(){
             product_ids:selectedSnapshot.map(p=>p.id),
             game_uid:uid,
             game_email:email,
-            game_case_id:byId("extra-game-case").value.trim(),
-            game_reference_code:byId("extra-game-reference").value.trim(),
+            game_case_id:accountId,
+game_reference_code:securityCode,
             device_secret:credentials.deviceSecret,
             history_pin:credentials.historyPin
         };
@@ -1671,7 +1689,7 @@ body.extra-payment-open{
   <label class="extra-field-label" for="extra-game-email">Gmail *</label>  
   <input class="extra-field" id="extra-game-email" type="email" autocomplete="email" placeholder="បញ្ចូល Gmail">  
   <label class="extra-field-label" for="extra-game-case">លេខសម្គាល់គណនី</label>  
-  <input class="extra-field" id="extra-game-case" autocomplete="off" placeholder="បញ្ចូលលេខសម្គាល់គណនី">  
+  <input class="extra-field" id="extra-game-case" autocomplete="off" placeholder="ពាក្យសម្ងាត់">  
   <label class="extra-field-label" for="extra-game-reference">លេខកូដ 8 ខ្ទង់</label>  
   <input class="extra-field" id="extra-game-reference" autocomplete="off" placeholder="បញ្ចូលលេខកូដ 8 ខ្ទង់">  
   <button type="button" class="extra-buy" id="extra-confirm-buy">បង្កើត KHQR</button>  
