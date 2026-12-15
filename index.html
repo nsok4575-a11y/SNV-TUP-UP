@@ -119,6 +119,18 @@
       .enter { padding: 10px 5px; font-size: 10px; }
       .subtitle { margin-bottom: 20px; font-size: 10px; }
     }
+
+    .terms-overlay{display:none;position:fixed;inset:0;z-index:9999;padding:16px;align-items:center;justify-content:center;background:rgba(0,0,0,.84)}
+    .terms-modal{width:min(100%,470px);max-height:90vh;overflow:auto;padding:22px;border:1px solid #7950b8;border-radius:17px;background:#17172b;box-shadow:0 18px 55px rgba(0,0,0,.55)}
+    .terms-modal h2{margin:0 0 10px;color:#d1a8ff;font-size:20px}
+    .terms-modal p{color:#c9c4d8;font-size:13px;line-height:1.6}
+    .terms-modal ul{padding-left:22px;color:#fff;font-size:14px;line-height:1.9}
+    .terms-warning{margin:14px 0;padding:12px;border-radius:10px;color:#ffd98b;background:#382b16;font-size:13px;line-height:1.65}
+    .terms-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+    .terms-actions button{margin:0;min-height:44px}
+    .terms-cancel{background:#343451}
+    .terms-accept{background:linear-gradient(90deg,#8148ff,#bd65ff)}
+
   </style>
 </head>
 <body>
@@ -152,10 +164,36 @@
         <div class="game-content">
           <h2 class="game-name">ROBUX STORE</h2>
           <span class="available">AVAILABLE</span>
-          <a class="enter" href="./robox.html">ENTER ROBUX STORE</a>
+          <button class="enter" type="button" onclick="openRobuxTerms()">ENTER ROBUX STORE</button>
         </div>
       </article>
     </section>
+
+
+  <div class="terms-overlay" id="robuxTermsOverlay" role="dialog" aria-modal="true" aria-labelledby="robuxTermsTitle">
+    <div class="terms-modal">
+      <h2 id="robuxTermsTitle">⚠️ ROBUX ACCOUNT REQUIREMENTS</h2>
+      <p>សូមអានលក្ខខណ្ឌខាងក្រោមមុនពេលចូលទៅកាន់ ROBUX STORE៖</p>
+      <ul>
+        <li>អាយុគណនីត្រូវកំណត់ 16+។</li>
+        <li>មិនទទួល Child Accounts។</li>
+        <li>មិនមាន Parental Controls ឬ Restrictions។</li>
+        <li>គណនីត្រូវអាចទទួល Robux បាន។</li>
+        <li>ត្រូវផ្តល់ Roblox Username ត្រឹមត្រូវ។</li>
+      </ul>
+      <div class="terms-warning">⚠️ សូមពិនិត្យលក្ខខណ្ឌខាងលើមុនពេលបញ្ជាទិញ ដើម្បីជៀសវាងបញ្ហាក្នុងការដឹកជញ្ជូន Robux។</div>
+      <div class="terms-actions">
+        <button type="button" class="terms-cancel" onclick="closeRobuxTerms()">ត្រឡប់ក្រោយ</button>
+        <button type="button" class="terms-accept" onclick="acceptRobuxTerms()">យល់ព្រម និងបន្ត</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    function openRobuxTerms(){document.getElementById("robuxTermsOverlay").style.display="flex";}
+    function closeRobuxTerms(){document.getElementById("robuxTermsOverlay").style.display="none";}
+    function acceptRobuxTerms(){window.location.href="./robox.html";}
+    document.getElementById("robuxTermsOverlay").addEventListener("click",function(event){if(event.target===this)closeRobuxTerms();});
+  </script>
 
     <footer>© 2026 SNV GAME STORE. ALL RIGHTS RESERVED.</footer>
   </main>
