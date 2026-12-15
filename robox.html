@@ -1,0 +1,558 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNV ROBUX STORE</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090914;color:white;font-family:Arial,sans-serif}
+header{padding:20px;background:#111124;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #292944}
+.logo{font-size:21px;font-weight:900;color:#b18cff}
+.logo span{color:white}
+.hero{padding:35px 20px;text-align:center;background:radial-gradient(circle at top,#48217c,#111124 65%,#090914)}
+.hero h1{font-size:32px;margin:10px 0}
+.hero p{color:#c9c4d8}
+.tag{color:#c39aff;font-weight:bold}
+.container{max-width:850px;margin:auto;padding:20px}
+.panel{background:#151528;border:1px solid #30304b;border-radius:16px;padding:20px;margin-bottom:20px}
+h2{font-size:19px;margin-top:0}
+input{width:100%;padding:15px;border-radius:10px;background:#090914;border:1px solid #41415e;color:white;font-size:16px;outline:none}
+button{border:0;border-radius:10px;padding:14px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+.primary{background:linear-gradient(90deg,#8148ff,#bd65ff);color:white;width:100%;margin-top:12px}
+.secondary{background:#343451;color:white;width:100%;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.package{background:#20203a;border:1px solid #393957;border-radius:12px;padding:18px 10px;text-align:center;cursor:pointer}
+.package.selected{border:2px solid #b17aff;background:#30204e}
+.robux{font-size:22px;font-weight:bold;color:#d1a8ff}
+.price{color:#fff;margin-top:8px;font-weight:bold}
+.note{font-size:12px;color:#aaa;line-height:1.6}
+.status{font-size:14px;margin-top:12px;color:#c6a5ff;overflow-wrap:anywhere;line-height:1.6}
+.success{color:#83f0a4}
+.error{color:#ff9292}
+.player-result{display:none;margin-top:15px;padding:15px;border:1px solid #60428a;background:#211832;border-radius:12px;line-height:1.8}
+.summary-box{background:#20203a;border-radius:12px;padding:15px;margin-top:12px}
+.summary-row{display:flex;justify-content:space-between;gap:10px;margin:12px 0}
+.summary-total{border-top:1px solid #494963;padding-top:14px;font-size:19px;font-weight:bold;color:#d1a8ff}
+.payment-box{display:none;margin-top:20px;padding:18px;background:#20203a;border:1px solid #60428a;border-radius:14px;text-align:center}
+#qrcode{background:white;padding:12px;border-radius:10px;display:inline-block;margin:15px auto;min-width:180px;min-height:180px}
+#qrcode img,#qrcode canvas{display:block;margin:auto;max-width:100%}
+.order-code{overflow-wrap:anywhere;color:#d1a8ff;font-weight:bold}
+footer{text-align:center;padding:25px;color:#777;font-size:12px}
+@media(max-width:400px){.container{padding:12px}.panel{padding:15px}.robux{font-size:20px}}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">SNV <span>ROBUX STORE</span></div>
+ <div>🎮</div>
+</header>
+
+<section class="hero">
+ <div class="tag">FAST • SAFE • EASY</div>
+ <h1>ROBUX TOP UP</h1>
+ <p>Get your Robux easily and securely.</p>
+</section>
+
+<main class="container">
+
+<section class="panel">
+ <h2>👤 Roblox Username</h2>
+ <input id="username" type="text" placeholder="Enter your Roblox Username" maxlength="20" autocomplete="off">
+
+ <button class="primary" id="verifyButton" onclick="checkPlayer()">VERIFY PLAYER</button>
+ <div id="playerStatus" class="status"></div>
+
+ <div id="playerResult" class="player-result">
+  <b class="success">✅ Roblox Account Verified</b>
+  <div>Username: <b id="resultUsername">-</b></div>
+  <div>Display Name: <b id="resultDisplayName">-</b></div>
+  <div class="success">Fox Store: Verified Successfully</div>
+ </div>
+
+ <p class="note">Enter your Roblox Username only. Never enter your Roblox password.</p>
+</section>
+
+<section class="panel">
+ <h2>💎 Select Robux Package</h2>
+ <div class="grid" id="packages">
+  <div class="package" onclick="selectPackage(this,'10','0.10')"><div class="robux">10 R$</div><div class="price">$0.10</div></div>
+  <div class="package" onclick="selectPackage(this,'25','0.23')"><div class="robux">25 R$</div><div class="price">$0.23</div></div>
+  <div class="package" onclick="selectPackage(this,'50','0.43')"><div class="robux">50 R$</div><div class="price">$0.43</div></div>
+  <div class="package" onclick="selectPackage(this,'80','0.70')"><div class="robux">80 R$</div><div class="price">$0.70</div></div>
+  <div class="package" onclick="selectPackage(this,'100','0.85')"><div class="robux">100 R$</div><div class="price">$0.85</div></div>
+  <div class="package" onclick="selectPackage(this,'200','1.68')"><div class="robux">200 R$</div><div class="price">$1.68</div></div>
+  <div class="package" onclick="selectPackage(this,'300','2.56')"><div class="robux">300 R$</div><div class="price">$2.56</div></div>
+  <div class="package" onclick="selectPackage(this,'500','4.25')"><div class="robux">500 R$</div><div class="price">$4.25</div></div>
+  <div class="package" onclick="selectPackage(this,'800','6.78')"><div class="robux">800 R$</div><div class="price">$6.78</div></div>
+  <div class="package" onclick="selectPackage(this,'1000','8.50')"><div class="robux">1,000 R$</div><div class="price">$8.50</div></div>
+  <div class="package" onclick="selectPackage(this,'1500','12.73')"><div class="robux">1,500 R$</div><div class="price">$12.73</div></div>
+  <div class="package" onclick="selectPackage(this,'2000','16.99')"><div class="robux">2,000 R$</div><div class="price">$16.99</div></div>
+  <div class="package" onclick="selectPackage(this,'2500','21.22')"><div class="robux">2,500 R$</div><div class="price">$21.22</div></div>
+  <div class="package" onclick="selectPackage(this,'3000','25.46')"><div class="robux">3,000 R$</div><div class="price">$25.46</div></div>
+  <div class="package" onclick="selectPackage(this,'5000','42.42')"><div class="robux">5,000 R$</div><div class="price">$42.42</div></div>
+  <div class="package" onclick="selectPackage(this,'10000','84.86')"><div class="robux">10,000 R$</div><div class="price">$84.86</div></div>
+  <div class="package" onclick="selectPackage(this,'15000','127.28')"><div class="robux">15,000 R$</div><div class="price">$127.28</div></div>
+  <div class="package" onclick="selectPackage(this,'20000','169.70')"><div class="robux">20,000 R$</div><div class="price">$169.70</div></div>
+ </div>
+</section>
+
+<section class="panel">
+ <h2>🧾 Order Summary</h2>
+ <div class="summary-box">
+  <div class="summary-row"><span>Username</span><b id="summaryUsername">-</b></div>
+  <div class="summary-row"><span>Package</span><b id="summaryPackage">Not selected</b></div>
+  <div class="summary-row summary-total"><span>Total</span><b id="summaryPrice">$0.00</b></div>
+ </div>
+
+ <p class="note">Payment method: KHQR / Bakong USD</p>
+ <button class="primary" id="continueButton" onclick="placeOrder()">CONTINUE TO PAYMENT</button>
+ <div id="orderStatus" class="status"></div>
+
+ <div class="payment-box" id="paymentBox">
+  <h2>💳 Scan KHQR to Pay</h2>
+  <div id="qrcode"></div>
+
+  <div class="summary-row"><span>Order Code</span><b class="order-code" id="paymentOrderCode">-</b></div>
+  <div class="summary-row"><span>Username</span><b id="paymentUsername">-</b></div>
+  <div class="summary-row"><span>Robux</span><b id="paymentRobux">-</b></div>
+  <div class="summary-row summary-total"><span>Amount</span><b id="paymentAmount">-</b></div>
+
+  <p class="note">Scan this QR using Bakong or a supported banking app. Please pay the exact amount.</p>
+  <div id="expiryStatus" class="status"></div>
+
+  <button class="primary" id="verifyPaymentButton" onclick="verifyPayment()">I HAVE PAID - CHECK PAYMENT</button>
+  <div id="paymentStatus" class="status"></div>
+ </div>
+</section>
+
+</main>
+
+<footer>
+ SNV ROBUX STORE © 2026<br>
+ Secure digital top-up service
+</footer>
+
+<script>
+// =====================================
+// SUPABASE CONFIGURATION
+// =====================================
+
+const SUPABASE_URL = "https://ckqfewtvpirmxcanmyiu.supabase.co";
+
+// ប្ដូរតម្លៃនេះទៅជា Legacy anon key របស់អ្នក
+const SUPABASE_ANON_KEY = "sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";
+
+const SUPABASE_FUNCTIONS = SUPABASE_URL + "/functions/v1";
+
+const LOOKUP_URL = SUPABASE_FUNCTIONS + "/fox-games?action=roblox-lookup";
+const CREATE_URL = SUPABASE_FUNCTIONS + "/robux-create-khqr";
+const VERIFY_URL = SUPABASE_FUNCTIONS + "/robux-verify-payment";
+
+let selectedPackage = null;
+let selectedPrice = null;
+let verifiedPlayer = null;
+let currentOrderCode = null;
+let currentExpiry = null;
+let expiryTimer = null;
+let orderCreating = false;
+let paymentChecking = false;
+
+// =====================================
+// SUPABASE REQUEST
+// =====================================
+
+async function postJSON(url, data) {
+
+ if (
+  !SUPABASE_ANON_KEY ||
+  !SUPABASE_ANON_KEY.startsWith("sb_publishable_") ||
+  !/^[\x21-\x7E]+$/.test(SUPABASE_ANON_KEY)
+ ) {
+  throw new Error("Invalid Supabase Publishable Key.");
+ }
+
+ const response = await fetch(url, {
+  method: "POST",
+  headers: {
+   "Content-Type": "application/json",
+   "apikey": SUPABASE_ANON_KEY
+  },
+  body: JSON.stringify(data)
+ });
+
+ let result;
+
+ try {
+  result = await response.json();
+ } catch {
+  throw new Error("Server returned an invalid response.");
+ }
+
+ if (!response.ok || result.success !== true) {
+  throw new Error(
+   result.error ||
+   result.message ||
+   result.code ||
+   "Request failed. Please try again."
+  );
+ }
+
+ return result;
+}
+
+// =====================================
+// USERNAME INPUT
+// =====================================
+
+const usernameInput = document.getElementById("username");
+
+usernameInput.addEventListener("input", function() {
+ verifiedPlayer = null;
+
+ document.getElementById("playerResult").style.display = "none";
+ document.getElementById("playerStatus").textContent =
+  "Username changed. Please verify again.";
+ document.getElementById("playerStatus").className = "status";
+ document.getElementById("summaryUsername").textContent = "-";
+});
+
+// =====================================
+// ROBLOX LOOKUP
+// =====================================
+
+async function checkPlayer() {
+
+ const username = usernameInput.value.trim();
+ const status = document.getElementById("playerStatus");
+ const button = document.getElementById("verifyButton");
+
+ verifiedPlayer = null;
+
+ document.getElementById("playerResult").style.display = "none";
+ document.getElementById("summaryUsername").textContent = "-";
+
+ if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+  status.textContent = "Please enter a valid Roblox Username.";
+  status.className = "status error";
+  return;
+ }
+
+ button.disabled = true;
+ button.textContent = "VERIFYING...";
+ status.textContent = "Checking Roblox and Fox Store...";
+ status.className = "status";
+
+ try {
+
+  const result = await postJSON(LOOKUP_URL, {
+   username: username
+  });
+
+  if (!result.player || !result.fox_lookup) {
+   throw new Error("Invalid verification response.");
+  }
+
+  if (result.fox_lookup.valid !== true) {
+   throw new Error(
+    result.fox_lookup.error ||
+    "Fox Store could not verify this Roblox account."
+   );
+  }
+
+  if (usernameInput.value.trim() !== username) {
+   throw new Error("Username changed. Please verify again.");
+  }
+
+  verifiedPlayer = {
+   player_id: String(result.player.player_id),
+   username: result.player.username,
+   display_name: result.player.display_name
+  };
+
+  document.getElementById("resultUsername").textContent =
+   result.player.username;
+
+  document.getElementById("resultDisplayName").textContent =
+   result.player.display_name;
+
+  document.getElementById("playerResult").style.display = "block";
+  document.getElementById("summaryUsername").textContent =
+   result.player.username;
+
+  status.textContent = "Roblox account verified successfully.";
+  status.className = "status success";
+
+ } catch (error) {
+
+  verifiedPlayer = null;
+  status.textContent = error.message;
+  status.className = "status error";
+
+ } finally {
+
+  button.disabled = false;
+  button.textContent = "VERIFY PLAYER";
+ }
+}
+
+// =====================================
+// SELECT PACKAGE
+// =====================================
+
+function selectPackage(element, amount, price) {
+
+ if (orderCreating || currentOrderCode) return;
+
+ document.querySelectorAll(".package").forEach(p => {
+  p.classList.remove("selected");
+ });
+
+ element.classList.add("selected");
+
+ selectedPackage = amount;
+ selectedPrice = price;
+
+ document.getElementById("summaryPackage").textContent =
+  Number(amount).toLocaleString("en-US") + " Robux";
+
+ document.getElementById("summaryPrice").textContent =
+  "$" + Number(price).toFixed(2);
+}
+
+// =====================================
+// CREATE KHQR ORDER
+// =====================================
+
+async function placeOrder() {
+
+ const status = document.getElementById("orderStatus");
+ const button = document.getElementById("continueButton");
+
+ if (orderCreating || currentOrderCode) return;
+
+ if (!verifiedPlayer) {
+  status.textContent = "Please verify your Roblox Username first.";
+  status.className = "status error";
+  return;
+ }
+
+ if (!selectedPackage) {
+  status.textContent = "Please select a Robux package.";
+  status.className = "status error";
+  return;
+ }
+
+ if (usernameInput.value.trim() !== verifiedPlayer.username) {
+  status.textContent = "Please verify your Username again.";
+  status.className = "status error";
+  return;
+ }
+
+ orderCreating = true;
+ button.disabled = true;
+ button.textContent = "CREATING PAYMENT...";
+
+ status.textContent = "Creating your KHQR payment...";
+ status.className = "status";
+
+ try {
+
+  const result = await postJSON(CREATE_URL, {
+   username: verifiedPlayer.username,
+   package_code: String(selectedPackage)
+  });
+
+  if (!result.order || !result.payment || !result.payment.qr) {
+   throw new Error("Invalid payment response from server.");
+  }
+
+  currentOrderCode = result.order.order_code;
+  currentExpiry = result.payment.expires_at;
+
+  document.getElementById("paymentOrderCode").textContent =
+   currentOrderCode;
+
+  document.getElementById("paymentUsername").textContent =
+   result.order.username;
+
+  document.getElementById("paymentRobux").textContent =
+   Number(result.order.robux_amount).toLocaleString("en-US") + " Robux";
+
+  document.getElementById("paymentAmount").textContent =
+   "$" + Number(result.order.amount).toFixed(2) + " USD";
+
+  const qrContainer = document.getElementById("qrcode");
+  qrContainer.innerHTML = "";
+
+  if (typeof QRCode === "undefined") {
+   throw new Error("QR library could not load. Please refresh the page.");
+  }
+
+  new QRCode(qrContainer, {
+   text: result.payment.qr,
+   width: 220,
+   height: 220,
+   correctLevel: QRCode.CorrectLevel.M
+  });
+
+  document.getElementById("paymentBox").style.display = "block";
+
+  status.textContent = "KHQR created successfully. Please scan and pay.";
+  status.className = "status success";
+
+  button.textContent = "ORDER CREATED";
+  button.disabled = true;
+
+  startExpiryCountdown();
+
+  document.getElementById("paymentBox").scrollIntoView({
+   behavior: "smooth",
+   block: "start"
+  });
+
+ } catch (error) {
+
+  status.textContent = error.message;
+  status.className = "status error";
+
+  button.disabled = false;
+  button.textContent = "CONTINUE TO PAYMENT";
+
+ } finally {
+  orderCreating = false;
+ }
+}
+
+// =====================================
+// QR EXPIRY COUNTDOWN
+// =====================================
+
+function startExpiryCountdown() {
+
+ clearInterval(expiryTimer);
+
+ const expiryElement = document.getElementById("expiryStatus");
+ const verifyButton = document.getElementById("verifyPaymentButton");
+
+ function update() {
+
+  const remaining =
+   new Date(currentExpiry).getTime() - Date.now();
+
+  if (remaining <= 0) {
+
+   clearInterval(expiryTimer);
+
+   expiryElement.textContent =
+    "QR has expired. Please create a new order.";
+
+   expiryElement.className = "status error";
+   verifyButton.disabled = true;
+   return;
+  }
+
+  const seconds = Math.floor(remaining / 1000);
+
+  expiryElement.textContent =
+   "QR expires in " + seconds + " seconds.";
+
+  expiryElement.className = "status";
+ }
+
+ update();
+ expiryTimer = setInterval(update, 1000);
+}
+
+// =====================================
+// VERIFY BAKONG PAYMENT
+// =====================================
+
+
+async function verifyPayment() {
+ const status = document.getElementById("paymentStatus");
+ const button = document.getElementById("verifyPaymentButton");
+
+ if (!currentOrderCode) {
+  status.textContent = "No active order found.";
+  status.className = "status error";
+  return;
+ }
+
+ if (paymentChecking) return;
+
+ paymentChecking = true;
+ button.disabled = true;
+ button.textContent = "CHECKING PAYMENT & DELIVERY...";
+
+ status.textContent = "Checking payment and Robux delivery status...";
+ status.className = "status";
+
+ try {
+  const result = await postJSON(VERIFY_URL, {
+   order_code: currentOrderCode
+  });
+
+  if (result.payment_verified !== true) {
+   throw new Error("Payment has not been verified.");
+  }
+
+  clearInterval(expiryTimer);
+
+  const deliveryStatus =
+   String(result.delivery?.status || result.order?.status || "unknown")
+    .toLowerCase();
+
+  if (deliveryStatus === "completed") {
+   status.innerHTML =
+    "✅ PAYMENT SUCCESSFUL!<br>" +
+    "🎉 ROBUX DELIVERED SUCCESSFULLY!<br>" +
+    "Your Robux has been sent to your Roblox account.";
+
+   status.className = "status success";
+   button.textContent = "DELIVERY COMPLETED";
+   button.disabled = true;
+
+  } else if (deliveryStatus === "processing") {
+   status.innerHTML =
+    "✅ PAYMENT VERIFIED!<br>" +
+    "⏳ ROBUX DELIVERY PROCESSING...<br>" +
+    "Your order has been accepted. Please check again shortly.";
+
+   status.className = "status success";
+   button.textContent = "CHECK DELIVERY STATUS";
+
+  } else {
+   status.innerHTML =
+    "✅ PAYMENT VERIFIED!<br>" +
+    "⚠️ PAYMENT RECEIVED, BUT DELIVERY IS NOT CONFIRMED YET.<br>" +
+    "Please check the delivery status again or contact support.";
+
+   status.className = "status";
+   button.textContent = "CHECK DELIVERY STATUS";
+  }
+
+ } catch (error) {
+  status.textContent = error.message;
+  status.className = "status error";
+  button.textContent = "I HAVE PAID - CHECK PAYMENT";
+
+ } finally {
+  paymentChecking = false;
+
+  if (button.textContent !== "DELIVERY COMPLETED") {
+   button.disabled = false;
+  }
+ }
+}
+
+</script>
+
+</body>
+</html>
