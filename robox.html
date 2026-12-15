@@ -8,6 +8,228 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
+
+/* ===== SNV THE SPIKE DESIGN FOR ROBUX STORE ===== */
+
+html {
+    min-height: 100%;
+    background: #10131e;
+}
+
+body {
+    margin: 0;
+    padding: 12px;
+    min-height: 100vh;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    background: transparent;
+    position: relative;
+    isolation: isolate;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: #10131e;
+    background-image:
+        linear-gradient(rgba(5,10,22,.48),rgba(5,10,22,.72)),
+        url("./volleyball-bg.png");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+header {
+    max-width: 650px;
+    margin: auto;
+    padding: 25px 5px 15px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+.logo {
+    font-size: 22px;
+    font-weight: 900;
+    color: #a9a4ff;
+    text-shadow: 0 2px 10px rgba(101,88,232,.5);
+}
+
+.logo span {
+    color: white;
+}
+
+.hero {
+    max-width: 650px;
+    margin: 0 auto 16px;
+    padding: 20px 16px;
+    text-align: left;
+    border: 1px solid rgba(119,114,255,.42);
+    border-radius: 15px;
+    background: linear-gradient(
+        125deg,
+        #252957 0%,
+        #191e35 58%,
+        #121827 100%
+    );
+    box-shadow: 0 8px 22px rgba(0,0,0,.22);
+}
+
+.hero .tag {
+    color: #b9b5ff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+}
+
+.hero h1 {
+    margin: 10px 0 7px;
+    color: #fff;
+    font-size: clamp(22px,5vw,28px);
+    font-weight: 800;
+}
+
+.hero p {
+    margin: 0;
+    color: #c2c9dc;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+    padding: 0;
+}
+
+.panel {
+    background: rgba(27,32,48,.78);
+    border: 1px solid rgba(101,88,232,.65);
+    border-radius: 14px;
+    padding: 15px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.2);
+    backdrop-filter: blur(5px);
+}
+
+h2 {
+    color: #c2c5ff;
+    font-size: 17px;
+    margin-top: 0;
+}
+
+input {
+    background: rgba(10,15,28,.9);
+    border: 1px solid #59647d;
+    border-radius: 9px;
+    color: white;
+}
+
+input:focus {
+    border-color: #8b80ff;
+    box-shadow: 0 0 0 2px rgba(101,88,232,.2);
+}
+
+button {
+    border-radius: 8px;
+    transition: .2s ease;
+}
+
+.primary {
+    background: linear-gradient(135deg,#6558e8,#4938bd);
+    box-shadow: 0 4px 12px rgba(75,56,189,.25);
+}
+
+.secondary {
+    background: #303950;
+}
+
+.grid {
+    gap: 8px;
+}
+
+.package {
+    background: rgba(34,40,59,.9);
+    border: 1px solid #454d68;
+    border-radius: 10px;
+    padding: 13px 7px;
+    transition: .2s ease;
+}
+
+.package.selected {
+    background: rgba(48,55,80,.95);
+    border: 2px solid #8b80ff;
+    box-shadow: 0 0 12px rgba(101,88,232,.25);
+}
+
+.robux {
+    color: #c2c5ff;
+    font-size: 21px;
+}
+
+.price {
+    color: #62e6a5;
+    font-size: 14px;
+}
+
+.summary-box,
+.payment-box {
+    background: rgba(25,31,48,.9);
+    border: 1px solid #454d68;
+    border-radius: 12px;
+}
+
+.summary-total {
+    color: #c2c5ff;
+    border-color: #59647d;
+}
+
+.player-result {
+    background: rgba(23,61,50,.45);
+    border-color: #3d9c78;
+}
+
+.status {
+    line-height: 1.7;
+}
+
+.note {
+    color: #aeb7ce;
+}
+
+#qrcode {
+    border: 4px solid white;
+    box-shadow: 0 4px 18px rgba(0,0,0,.25);
+}
+
+footer {
+    max-width: 650px;
+    margin: auto;
+    color: #aeb7ce;
+    border-top: 1px solid rgba(119,114,255,.25);
+}
+
+@media(max-width:400px) {
+    body {
+        padding: 8px;
+    }
+
+    .panel {
+        padding: 13px;
+    }
+
+    .hero {
+        padding: 17px 13px;
+    }
+
+    .robux {
+        font-size: 19px;
+    }
+}
+
 *{box-sizing:border-box}
 body{margin:0;background:#090914;color:white;font-family:Arial,sans-serif}
 header{padding:20px;background:#111124;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #292944}
@@ -48,6 +270,223 @@ footer{text-align:center;padding:25px;color:#777;font-size:12px}
 </head>
 
 <body>
+
+<style id="snv-spike-robux-design">
+/* SNV THE SPIKE STYLE — ROBUX STORE */
+
+* {
+  box-sizing: border-box !important;
+}
+
+html, body {
+  min-height: 100% !important;
+  background: #10131e !important;
+}
+
+body {
+  padding: 12px !important;
+  color: #fff !important;
+  background:
+    radial-gradient(ellipse at 15% 5%, rgba(101,88,232,.35), transparent 40%),
+    radial-gradient(ellipse at 90% 65%, rgba(30,95,145,.25), transparent 45%),
+    linear-gradient(145deg,#10131e,#151c2c 55%,#090e19) !important;
+  font-family: Arial,sans-serif !important;
+}
+
+header {
+  max-width: 650px !important;
+  margin: auto !important;
+  padding: 24px 5px 18px !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.logo {
+  color: #a9a4ff !important;
+  font-size: 25px !important;
+  letter-spacing: 1px !important;
+  text-shadow: 0 0 18px rgba(119,114,255,.6) !important;
+}
+
+.logo span {
+  color: #fff !important;
+}
+
+.hero {
+  max-width: 650px !important;
+  margin: 0 auto 18px !important;
+  padding: 24px 20px !important;
+  text-align: left !important;
+  border: 1px solid rgba(145,137,255,.65) !important;
+  border-radius: 16px !important;
+  background:
+    linear-gradient(115deg,rgba(55,55,119,.96),rgba(23,31,54,.96)) !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35),
+              inset 0 1px rgba(255,255,255,.12) !important;
+}
+
+.hero .tag {
+  color: #ffd479 !important;
+  letter-spacing: 2px !important;
+  font-size: 11px !important;
+}
+
+.hero h1 {
+  font-size: 29px !important;
+  color: white !important;
+  text-shadow: 0 3px 15px rgba(0,0,0,.5) !important;
+}
+
+.hero p {
+  color: #d2d8ec !important;
+}
+
+.container {
+  max-width: 650px !important;
+}
+
+.panel {
+  padding: 17px !important;
+  margin-bottom: 17px !important;
+  border: 1px solid rgba(150,145,255,.42) !important;
+  border-radius: 15px !important;
+  background: rgba(16,24,42,.72) !important;
+  box-shadow: 0 8px 25px rgba(0,0,0,.28),
+              inset 0 1px rgba(255,255,255,.08) !important;
+  backdrop-filter: blur(10px) !important;
+}
+
+.panel h2 {
+  color: #c4c5ff !important;
+  font-size: 18px !important;
+  padding-bottom: 11px !important;
+  border-bottom: 1px solid rgba(150,145,255,.2) !important;
+}
+
+input {
+  background: rgba(5,10,22,.9) !important;
+  border: 1px solid #59647d !important;
+  border-radius: 9px !important;
+  color: white !important;
+}
+
+input:focus {
+  border-color: #9189ff !important;
+  box-shadow: 0 0 0 3px rgba(119,114,255,.2) !important;
+}
+
+button {
+  border-radius: 9px !important;
+  transition: .2s ease !important;
+}
+
+.primary {
+  background: linear-gradient(135deg,#7772ff,#4938bd) !important;
+  box-shadow: 0 5px 16px rgba(101,88,232,.3) !important;
+  color: white !important;
+}
+
+.primary:active {
+  transform: scale(.98) !important;
+}
+
+.grid {
+  gap: 10px !important;
+}
+
+.package {
+  padding: 15px 8px !important;
+  border: 1px solid rgba(190,200,255,.28) !important;
+  border-radius: 12px !important;
+  background: rgba(30,43,67,.7) !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.08) !important;
+}
+
+.package.selected {
+  border: 2px solid #ffd479 !important;
+  background: rgba(72,65,135,.75) !important;
+  box-shadow: 0 0 18px rgba(119,114,255,.35) !important;
+}
+
+.robux {
+  color: #c5c4ff !important;
+  text-shadow: 0 0 12px rgba(119,114,255,.3) !important;
+}
+
+.price {
+  color: #62e6a5 !important;
+}
+
+.summary-box {
+  background: rgba(7,14,27,.75) !important;
+  border: 1px solid rgba(145,137,255,.35) !important;
+}
+
+.summary-total {
+  color: #ffd479 !important;
+  border-color: #59647d !important;
+}
+
+.player-result {
+  background: rgba(20,65,51,.45) !important;
+  border: 1px solid #3d9c78 !important;
+}
+
+.payment-box {
+  background: rgba(9,16,30,.95) !important;
+  border: 1px solid #ffd479 !important;
+  box-shadow: 0 0 25px rgba(119,114,255,.2) !important;
+}
+
+#qrcode {
+  background: white !important;
+  border: 5px solid white !important;
+  border-radius: 12px !important;
+}
+
+.status {
+  line-height: 1.7 !important;
+}
+
+.note {
+  color: #aebbd2 !important;
+}
+
+.success {
+  color: #62e6a5 !important;
+}
+
+.error {
+  color: #ff9292 !important;
+}
+
+footer {
+  max-width: 650px !important;
+  margin: 25px auto 10px !important;
+  padding: 18px !important;
+  border-top: 1px solid rgba(145,137,255,.3) !important;
+  color: #aebbd2 !important;
+}
+
+@media(max-width:400px) {
+  body {
+    padding: 8px !important;
+  }
+
+  .hero {
+    padding: 19px 15px !important;
+  }
+
+  .hero h1 {
+    font-size: 24px !important;
+  }
+
+  .panel {
+    padding: 13px !important;
+  }
+}
+</style>
+
 
 <header>
  <div class="logo">SNV <span>ROBUX STORE</span></div>
