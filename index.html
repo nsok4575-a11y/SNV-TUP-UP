@@ -421,6 +421,9 @@ async function extraVerify(){
             {body:{purchase_id:extraPurchaseId}}
         );
 
+        // This verification uses Bakong; refresh the visible quota immediately.
+        window.dispatchEvent(new Event("snv:bakong-quota-changed"));
+
         if(error) throw error;
 
         const saved=extraGetPending();
@@ -2966,6 +2969,11 @@ async function verifyPayment(){
             }
         );
 
+        // Update the displayed Bakong quota immediately after a Bakong verify call.
+        if (provider === "bakong") {
+            window.dispatchEvent(new Event("snv:bakong-quota-changed"));
+        }
+
        if(error){
     console.error("VERIFY PAYMENT ERROR:", error);
 
@@ -4312,6 +4320,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let isMaintenance = false;
     let requestRunning = false;
+    let refreshQueued = false;
 
     function setMaintenance(enabled, retryAt) {
         isMaintenance = !!enabled;
@@ -4339,7 +4348,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     async function refresh() {
-        if (requestRunning || !window.supabase || !window.supabase.createClient) return;
+        if (!window.supabase || !window.supabase.createClient) return;
+        if (requestRunning) {
+            refreshQueued = true;
+            return;
+        }
         requestRunning = true;
         try {
             const { data, error } = await supabaseClient.functions.invoke(
@@ -4372,8 +4385,15 @@ document.addEventListener("DOMContentLoaded", function () {
             if (quotaEl) quotaEl.textContent = "—";
         } finally {
             requestRunning = false;
+            if (refreshQueued) {
+                refreshQueued = false;
+                refresh();
+            }
         }
     }
+
+    // Event-driven refresh after Bakong verification; no page reload required.
+    window.addEventListener("snv:bakong-quota-changed", refresh);
 
     document.addEventListener("DOMContentLoaded", function () {
         // Keep the storefront visible until the first real quota status arrives.
