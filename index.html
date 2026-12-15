@@ -1726,7 +1726,11 @@ body.extra-payment-open{
     <h1>គេហទំព័រកំពុងថែទាំ</h1>
     <p>ប្រព័ន្ធទូទាត់ប្រាក់កំពុងផ្អាកបណ្ដោះអាសន្ន។</p>
     <p>សូមអភ័យទោសចំពោះការរអាក់រអួល។ យើងកំពុងដោះស្រាយបញ្ហាប្រព័ន្ធ។ សូមព្យាយាមម្ដងទៀតនៅពេលក្រោយ។</p>
-    <p id="snv-maintenance-retry" class="snv-maintenance-small">សូមអរគុណចំពោះការយោគយល់។</p>
+    <p id="snv-maintenance-retry" class="snv-maintenance-small">
+      រំពឹងថានឹងបើកវិញក្នុងរយៈពេល៖
+      <strong id="snv-maintenance-countdown" style="display:block;font-size:30px;line-height:1.5;color:#ffd479;font-variant-numeric:tabular-nums;">--:--:--</strong>
+      <span id="snv-maintenance-reopen-time"></span>
+    </p>
   </div>
 </div>
 <main class="container">  
@@ -4311,39 +4315,100 @@ document.addEventListener("DOMContentLoaded", function () {
 
 <script>
 // SNV Bakong quota monitor + public website maintenance gate.
-// This reads only aggregate quota data from the public status Edge Function.
 (function snvBakongQuotaMonitor() {
     const quotaEl = document.getElementById("snv-bakong-quota-number");
     const maintenanceEl = document.getElementById("snv-maintenance-screen");
     const retryEl = document.getElementById("snv-maintenance-retry");
+    const countdownEl = document.getElementById("snv-maintenance-countdown");
+    const reopenTimeEl = document.getElementById("snv-maintenance-reopen-time");
     if (!maintenanceEl) return;
 
-    let isMaintenance = false;
     let requestRunning = false;
     let refreshQueued = false;
+    let countdownTimer = null;
+    let reopenAtMs = null;
+    let countdownExpired = false;
+
+    function formatCountdown(totalSeconds) {
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return String(hours).padStart(2, "0") + ":" +
+            String(minutes).padStart(2, "0") + ":" +
+            String(seconds).padStart(2, "0");
+    }
+
+    function stopCountdown() {
+        if (countdownTimer !== null) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+        }
+        reopenAtMs = null;
+        countdownExpired = false;
+    }
+
+    function tickCountdown() {
+        if (!countdownEl || !reopenAtMs) return;
+
+        const secondsLeft = Math.max(
+            0,
+            Math.ceil((reopenAtMs - Date.now()) / 1000)
+        );
+        countdownEl.textContent = formatCountdown(secondsLeft);
+
+        if (secondsLeft === 0 && !countdownExpired) {
+            countdownExpired = true;
+            // Recheck the real quota; never reopen based on the timer alone.
+            refresh();
+        }
+    }
+
+    function startCountdown(retryAt) {
+        const timestamp = retryAt ? new Date(retryAt).getTime() : NaN;
+
+        if (!Number.isFinite(timestamp)) {
+            stopCountdown();
+            if (countdownEl) countdownEl.textContent = "--:--:--";
+            if (reopenTimeEl) {
+                reopenTimeEl.textContent =
+                    "ប្រព័ន្ធនឹងពិនិត្យស្ថានភាពឡើងវិញដោយស្វ័យប្រវត្តិ។";
+            }
+            return;
+        }
+
+        if (reopenAtMs !== timestamp) {
+            stopCountdown();
+            reopenAtMs = timestamp;
+            countdownExpired = false;
+            if (reopenTimeEl) {
+                reopenTimeEl.textContent =
+                    "ម៉ោងបើកវិញប្រហែល៖ " +
+                    new Date(timestamp).toLocaleString("km-KH", {
+                        timeZone: "Asia/Phnom_Penh"
+                    });
+            }
+            tickCountdown();
+            countdownTimer = setInterval(tickCountdown, 1000);
+        }
+    }
 
     function setMaintenance(enabled, retryAt) {
-        isMaintenance = !!enabled;
-        maintenanceEl.style.display = isMaintenance ? "flex" : "none";
+        maintenanceEl.style.display = enabled ? "flex" : "none";
 
-        // Keep the public storefront hidden while maintenance is active.
         const main = document.querySelector("body > main.container");
         const counter = document.getElementById("snv-paid-counter");
         const telegram = document.getElementById("snv-telegram-float");
-        if (main) main.style.display = isMaintenance ? "none" : "";
-        if (counter) counter.style.display = isMaintenance ? "none" : "inline-flex";
-        if (telegram) telegram.style.display = isMaintenance ? "none" : "";
 
-        if (retryEl) {
-            if (retryAt) {
-                const date = new Date(retryAt);
-                retryEl.textContent = Number.isNaN(date.getTime())
-                    ? "ប្រព័ន្ធនឹងពិនិត្យស្ថានភាពឡើងវិញដោយស្វ័យប្រវត្តិ។"
-                    : "រំពឹងថាកូតានឹងមានសល់វិញប្រហែល៖ " +
-                      date.toLocaleString("km-KH");
-            } else {
-                retryEl.textContent = "ប្រព័ន្ធនឹងពិនិត្យស្ថានភាពឡើងវិញដោយស្វ័យប្រវត្តិ។";
-            }
+        if (main) main.style.display = enabled ? "none" : "";
+        if (counter) counter.style.display = enabled ? "none" : "inline-flex";
+        if (telegram) telegram.style.display = enabled ? "none" : "";
+
+        if (enabled) {
+            startCountdown(retryAt);
+        } else {
+            stopCountdown();
+            if (countdownEl) countdownEl.textContent = "--:--:--";
+            if (reopenTimeEl) reopenTimeEl.textContent = "";
         }
     }
 
@@ -4353,6 +4418,7 @@ document.addEventListener("DOMContentLoaded", function () {
             refreshQueued = true;
             return;
         }
+
         requestRunning = true;
         try {
             const { data, error } = await supabaseClient.functions.invoke(
@@ -4372,16 +4438,13 @@ document.addEventListener("DOMContentLoaded", function () {
                     " ក្នុង " + status.limit + " ដង / 24 ម៉ោង";
             }
 
-            // Close only when the shared Bakong verification quota is exhausted.
-            // The quota status endpoint is read-only and does not consume quota.
-            setMaintenance(
-                status.remaining <= 0,
-                status.retry_at || null
-            );
+            const closed = status.storefront_closed === true ||
+                status.maintenance_mode === true ||
+                status.remaining <= 0;
+
+            setMaintenance(closed, status.reopen_at || status.retry_at || null);
         } catch (error) {
             console.warn("SNV Bakong quota status:", error);
-            // Do not shut down the storefront merely because the status service
-            // is temporarily unreachable. Backend purchase gates remain required.
             if (quotaEl) quotaEl.textContent = "—";
         } finally {
             requestRunning = false;
@@ -4392,12 +4455,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // Event-driven refresh after Bakong verification; no page reload required.
     window.addEventListener("snv:bakong-quota-changed", refresh);
 
     document.addEventListener("DOMContentLoaded", function () {
-        // Keep the storefront visible until the first real quota status arrives.
-        // If the quota is exhausted, refresh() will show the maintenance screen.
         setMaintenance(false, null);
         refresh();
         setInterval(refresh, 20000);
