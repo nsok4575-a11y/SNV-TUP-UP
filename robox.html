@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,513 +7,175 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
-
-/* ===== SNV THE SPIKE DESIGN FOR ROBUX STORE ===== */
-
-html {
-    min-height: 100%;
-    background: #10131e;
-}
-
-body {
-    margin: 0;
-    padding: 12px;
-    min-height: 100vh;
-    color: #fff;
-    font-family: Arial, sans-serif;
-    background: transparent;
-    position: relative;
-    isolation: isolate;
-}
-
-body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-color: #10131e;
-    background-image:
-        linear-gradient(rgba(5,10,22,.48),rgba(5,10,22,.72)),
-        url("./volleyball-bg.png");
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: cover;
-}
-
-header {
-    max-width: 650px;
-    margin: auto;
-    padding: 25px 5px 15px;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-}
-
-.logo {
-    font-size: 22px;
-    font-weight: 900;
-    color: #a9a4ff;
-    text-shadow: 0 2px 10px rgba(101,88,232,.5);
-}
-
-.logo span {
-    color: white;
-}
-
-.hero {
-    max-width: 650px;
-    margin: 0 auto 16px;
-    padding: 20px 16px;
-    text-align: left;
-    border: 1px solid rgba(119,114,255,.42);
-    border-radius: 15px;
-    background: linear-gradient(
-        125deg,
-        #252957 0%,
-        #191e35 58%,
-        #121827 100%
-    );
-    box-shadow: 0 8px 22px rgba(0,0,0,.22);
-}
-
-.hero .tag {
-    color: #b9b5ff;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1.3px;
-}
-
-.hero h1 {
-    margin: 10px 0 7px;
-    color: #fff;
-    font-size: clamp(22px,5vw,28px);
-    font-weight: 800;
-}
-
-.hero p {
-    margin: 0;
-    color: #c2c9dc;
-    font-size: 12px;
-    line-height: 1.7;
-}
-
-.container {
-    max-width: 650px;
-    margin: auto;
-    padding: 0;
-}
-
-.panel {
-    background: rgba(27,32,48,.78);
-    border: 1px solid rgba(101,88,232,.65);
-    border-radius: 14px;
-    padding: 15px;
-    margin-bottom: 16px;
-    box-shadow: 0 8px 22px rgba(0,0,0,.2);
-    backdrop-filter: blur(5px);
-}
-
-h2 {
-    color: #c2c5ff;
-    font-size: 17px;
-    margin-top: 0;
-}
-
-input {
-    background: rgba(10,15,28,.9);
-    border: 1px solid #59647d;
-    border-radius: 9px;
-    color: white;
-}
-
-input:focus {
-    border-color: #8b80ff;
-    box-shadow: 0 0 0 2px rgba(101,88,232,.2);
-}
-
-button {
-    border-radius: 8px;
-    transition: .2s ease;
-}
-
-.primary {
-    background: linear-gradient(135deg,#6558e8,#4938bd);
-    box-shadow: 0 4px 12px rgba(75,56,189,.25);
-}
-
-.secondary {
-    background: #303950;
-}
-
-.grid {
-    gap: 8px;
-}
-
-.package {
-    background: rgba(34,40,59,.9);
-    border: 1px solid #454d68;
-    border-radius: 10px;
-    padding: 13px 7px;
-    transition: .2s ease;
-}
-
-.package.selected {
-    background: rgba(48,55,80,.95);
-    border: 2px solid #8b80ff;
-    box-shadow: 0 0 12px rgba(101,88,232,.25);
-}
-
-.robux {
-    color: #c2c5ff;
-    font-size: 21px;
-}
-
-.price {
-    color: #62e6a5;
-    font-size: 14px;
-}
-
-.summary-box,
-.payment-box {
-    background: rgba(25,31,48,.9);
-    border: 1px solid #454d68;
-    border-radius: 12px;
-}
-
-.summary-total {
-    color: #c2c5ff;
-    border-color: #59647d;
-}
-
-.player-result {
-    background: rgba(23,61,50,.45);
-    border-color: #3d9c78;
-}
-
-.status {
-    line-height: 1.7;
-}
-
-.note {
-    color: #aeb7ce;
-}
-
-#qrcode {
-    border: 4px solid white;
-    box-shadow: 0 4px 18px rgba(0,0,0,.25);
-}
-
-footer {
-    max-width: 650px;
-    margin: auto;
-    color: #aeb7ce;
-    border-top: 1px solid rgba(119,114,255,.25);
-}
-
-@media(max-width:400px) {
-    body {
-        padding: 8px;
-    }
-
-    .panel {
-        padding: 13px;
-    }
-
-    .hero {
-        padding: 17px 13px;
-    }
-
-    .robux {
-        font-size: 19px;
-    }
-}
-
 *{box-sizing:border-box}
-body{margin:0;background:#090914;color:white;font-family:Arial,sans-serif}
-header{padding:20px;background:#111124;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #292944}
-.logo{font-size:21px;font-weight:900;color:#b18cff}
+html{min-height:100%;background:#10131e}
+body{
+  margin:0;padding:12px;min-height:100vh;color:#fff;
+  font-family:Arial,sans-serif;position:relative;isolation:isolate;
+  background:transparent;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-color:#10131e;
+  background-image:
+    linear-gradient(rgba(5,10,22,.48),rgba(5,10,22,.72)),
+    url("./volleyball-bg.png");
+  background-position:center;background-repeat:no-repeat;background-size:cover;
+}
+
+/* SNV header and welcome banner — inspired by THE SPIKE */
+header{
+  max-width:650px;margin:auto;padding:25px 5px 15px;
+  display:block;background:transparent;border:0;
+}
+.brand-row{display:flex;align-items:center;gap:10px;margin-bottom:13px;min-height:42px}
+.brand-logo{
+  width:42px;height:42px;object-fit:cover;border-radius:9px;
+  border:1px solid rgba(169,164,255,.45);
+  box-shadow:0 3px 12px rgba(101,88,232,.28);
+}
+.logo{
+  font-size:21px;font-weight:900;color:#a9a4ff;
+  text-shadow:0 2px 10px rgba(101,88,232,.5);
+  letter-spacing:.4px;
+}
 .logo span{color:white}
-.hero{padding:35px 20px;text-align:center;background:radial-gradient(circle at top,#48217c,#111124 65%,#090914)}
-.hero h1{font-size:32px;margin:10px 0}
-.hero p{color:#c9c4d8}
-.tag{color:#c39aff;font-weight:bold}
-.container{max-width:850px;margin:auto;padding:20px}
-.panel{background:#151528;border:1px solid #30304b;border-radius:16px;padding:20px;margin-bottom:20px}
-h2{font-size:19px;margin-top:0}
-input{width:100%;padding:15px;border-radius:10px;background:#090914;border:1px solid #41415e;color:white;font-size:16px;outline:none}
-button{border:0;border-radius:10px;padding:14px;font-weight:bold;cursor:pointer}
+.hero{
+  max-width:650px;margin:0 auto 16px;padding:20px 16px;text-align:left;
+  border:1px solid rgba(119,114,255,.42);border-radius:15px;
+  background:linear-gradient(125deg,#252957 0%,#191e35 58%,#121827 100%);
+  box-shadow:0 8px 22px rgba(0,0,0,.22);
+  position:relative;overflow:hidden;
+}
+.hero::after{
+  content:"";position:absolute;width:145px;height:145px;right:-48px;top:-78px;
+  border-radius:50%;background:rgba(119,114,255,.15);pointer-events:none;
+}
+.hero .tag{
+  color:#b9b5ff;font-size:10px;font-weight:800;letter-spacing:1.3px;
+}
+.hero h1{
+  margin:10px 0 7px;color:#fff;font-size:clamp(22px,5vw,28px);
+  line-height:1.4;font-weight:800;
+}
+.hero p{margin:0;color:#c2c9dc;font-size:12px;line-height:1.7}
+.hero-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.hero-tags span{
+  padding:5px 8px;border:1px solid rgba(150,145,255,.25);
+  border-radius:7px;background:rgba(10,15,30,.25);
+  color:#dce3f5;font-size:10px;
+}
+
+.container{max-width:650px;margin:auto;padding:0}
+.panel{
+  background:rgba(27,32,48,.82);border:1px solid rgba(101,88,232,.55);
+  border-radius:14px;padding:15px;margin-bottom:16px;
+  box-shadow:0 8px 22px rgba(0,0,0,.2);backdrop-filter:blur(7px);
+}
+h2{
+  color:#c2c5ff;font-size:17px;margin-top:0;
+  padding-bottom:10px;border-bottom:1px solid rgba(150,145,255,.18);
+}
+input{
+  width:100%;padding:15px;border-radius:9px;
+  background:rgba(10,15,28,.9);border:1px solid #59647d;
+  color:white;font-size:16px;outline:none;
+}
+input:focus{border-color:#8b80ff;box-shadow:0 0 0 2px rgba(101,88,232,.2)}
+button{border:0;border-radius:8px;padding:14px;font-weight:bold;cursor:pointer;transition:.2s ease}
 button:disabled{opacity:.55;cursor:not-allowed}
-.primary{background:linear-gradient(90deg,#8148ff,#bd65ff);color:white;width:100%;margin-top:12px}
-.secondary{background:#343451;color:white;width:100%;margin-top:10px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.package{background:#20203a;border:1px solid #393957;border-radius:12px;padding:18px 10px;text-align:center;cursor:pointer}
-.package.selected{border:2px solid #b17aff;background:#30204e}
-.robux{font-size:22px;font-weight:bold;color:#d1a8ff}
-.price{color:#fff;margin-top:8px;font-weight:bold}
-.note{font-size:12px;color:#aaa;line-height:1.6}
-.status{font-size:14px;margin-top:12px;color:#c6a5ff;overflow-wrap:anywhere;line-height:1.6}
-.success{color:#83f0a4}
+.primary{
+  background:linear-gradient(135deg,#6558e8,#4938bd);color:white;width:100%;
+  margin-top:12px;box-shadow:0 4px 12px rgba(75,56,189,.25);
+}
+.primary:active{transform:scale(.98)}
+.secondary{background:#303950;color:white;width:100%;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.package{
+  background:rgba(34,40,59,.92);border:1px solid #454d68;border-radius:10px;
+  padding:13px 7px;text-align:center;cursor:pointer;transition:.2s ease;
+}
+.package.selected{
+  background:rgba(48,55,80,.95);border:2px solid #8b80ff;
+  box-shadow:0 0 12px rgba(101,88,232,.25);
+}
+.robux{color:#c2c5ff;font-size:21px;font-weight:bold}
+.price{color:#62e6a5;font-size:14px;margin-top:8px;font-weight:bold}
+.note{font-size:12px;color:#aeb7ce;line-height:1.6}
+.status{font-size:14px;margin-top:12px;color:#c6c5ff;overflow-wrap:anywhere;line-height:1.7}
+.success{color:#62e6a5}
 .error{color:#ff9292}
-.player-result{display:none;margin-top:15px;padding:15px;border:1px solid #60428a;background:#211832;border-radius:12px;line-height:1.8}
-.summary-box{background:#20203a;border-radius:12px;padding:15px;margin-top:12px}
+.player-result{
+  display:none;margin-top:15px;padding:15px;
+  border:1px solid #3d9c78;background:rgba(23,61,50,.45);
+  border-radius:12px;line-height:1.8;
+}
+.summary-box,.payment-box{
+  background:rgba(25,31,48,.9);border:1px solid #454d68;border-radius:12px;
+}
+.summary-box{padding:15px;margin-top:12px}
 .summary-row{display:flex;justify-content:space-between;gap:10px;margin:12px 0}
-.summary-total{border-top:1px solid #494963;padding-top:14px;font-size:19px;font-weight:bold;color:#d1a8ff}
-.payment-box{display:none;margin-top:20px;padding:18px;background:#20203a;border:1px solid #60428a;border-radius:14px;text-align:center}
-#qrcode{background:white;padding:12px;border-radius:10px;display:inline-block;margin:15px auto;min-width:180px;min-height:180px}
+.summary-total{
+  border-top:1px solid #59647d;padding-top:14px;
+  font-size:19px;font-weight:bold;color:#c2c5ff;
+}
+.payment-box{
+  display:none;margin-top:20px;padding:18px;text-align:center;
+  background:rgba(9,16,30,.95);border-color:#8b80ff;
+}
+#qrcode{
+  background:white;padding:12px;border:4px solid white;border-radius:10px;
+  display:inline-block;margin:15px auto;min-width:180px;min-height:180px;
+  box-shadow:0 4px 18px rgba(0,0,0,.25);
+}
 #qrcode img,#qrcode canvas{display:block;margin:auto;max-width:100%}
-.order-code{overflow-wrap:anywhere;color:#d1a8ff;font-weight:bold}
-footer{text-align:center;padding:25px;color:#777;font-size:12px}
-@media(max-width:400px){.container{padding:12px}.panel{padding:15px}.robux{font-size:20px}}
+.order-code{overflow-wrap:anywhere;color:#c2c5ff;font-weight:bold}
+footer{
+  max-width:650px;margin:25px auto 10px;text-align:center;padding:18px;
+  color:#aeb7ce;border-top:1px solid rgba(119,114,255,.25);font-size:12px;
+}
+@media(max-width:400px){
+  body{padding:8px}
+  .panel{padding:13px}
+  .hero{padding:17px 13px}
+  .robux{font-size:19px}
+  .brand-logo{width:40px;height:40px}
+}
 </style>
 </head>
 
 <body>
 
-<style id="snv-spike-robux-design">
-/* SNV THE SPIKE STYLE — ROBUX STORE */
-
-* {
-  box-sizing: border-box !important;
-}
-
-html, body {
-  min-height: 100% !important;
-  background: #10131e !important;
-}
-
-body {
-  padding: 12px !important;
-  color: #fff !important;
-  background:
-    radial-gradient(ellipse at 15% 5%, rgba(101,88,232,.35), transparent 40%),
-    radial-gradient(ellipse at 90% 65%, rgba(30,95,145,.25), transparent 45%),
-    linear-gradient(145deg,#10131e,#151c2c 55%,#090e19) !important;
-  font-family: Arial,sans-serif !important;
-}
-
-header {
-  max-width: 650px !important;
-  margin: auto !important;
-  padding: 24px 5px 18px !important;
-  background: transparent !important;
-  border: 0 !important;
-}
-
-.logo {
-  color: #a9a4ff !important;
-  font-size: 25px !important;
-  letter-spacing: 1px !important;
-  text-shadow: 0 0 18px rgba(119,114,255,.6) !important;
-}
-
-.logo span {
-  color: #fff !important;
-}
-
-.hero {
-  max-width: 650px !important;
-  margin: 0 auto 18px !important;
-  padding: 24px 20px !important;
-  text-align: left !important;
-  border: 1px solid rgba(145,137,255,.65) !important;
-  border-radius: 16px !important;
-  background:
-    linear-gradient(115deg,rgba(55,55,119,.96),rgba(23,31,54,.96)) !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,.35),
-              inset 0 1px rgba(255,255,255,.12) !important;
-}
-
-.hero .tag {
-  color: #ffd479 !important;
-  letter-spacing: 2px !important;
-  font-size: 11px !important;
-}
-
-.hero h1 {
-  font-size: 29px !important;
-  color: white !important;
-  text-shadow: 0 3px 15px rgba(0,0,0,.5) !important;
-}
-
-.hero p {
-  color: #d2d8ec !important;
-}
-
-.container {
-  max-width: 650px !important;
-}
-
-.panel {
-  padding: 17px !important;
-  margin-bottom: 17px !important;
-  border: 1px solid rgba(150,145,255,.42) !important;
-  border-radius: 15px !important;
-  background: rgba(16,24,42,.72) !important;
-  box-shadow: 0 8px 25px rgba(0,0,0,.28),
-              inset 0 1px rgba(255,255,255,.08) !important;
-  backdrop-filter: blur(10px) !important;
-}
-
-.panel h2 {
-  color: #c4c5ff !important;
-  font-size: 18px !important;
-  padding-bottom: 11px !important;
-  border-bottom: 1px solid rgba(150,145,255,.2) !important;
-}
-
-input {
-  background: rgba(5,10,22,.9) !important;
-  border: 1px solid #59647d !important;
-  border-radius: 9px !important;
-  color: white !important;
-}
-
-input:focus {
-  border-color: #9189ff !important;
-  box-shadow: 0 0 0 3px rgba(119,114,255,.2) !important;
-}
-
-button {
-  border-radius: 9px !important;
-  transition: .2s ease !important;
-}
-
-.primary {
-  background: linear-gradient(135deg,#7772ff,#4938bd) !important;
-  box-shadow: 0 5px 16px rgba(101,88,232,.3) !important;
-  color: white !important;
-}
-
-.primary:active {
-  transform: scale(.98) !important;
-}
-
-.grid {
-  gap: 10px !important;
-}
-
-.package {
-  padding: 15px 8px !important;
-  border: 1px solid rgba(190,200,255,.28) !important;
-  border-radius: 12px !important;
-  background: rgba(30,43,67,.7) !important;
-  box-shadow: inset 0 1px rgba(255,255,255,.08) !important;
-}
-
-.package.selected {
-  border: 2px solid #ffd479 !important;
-  background: rgba(72,65,135,.75) !important;
-  box-shadow: 0 0 18px rgba(119,114,255,.35) !important;
-}
-
-.robux {
-  color: #c5c4ff !important;
-  text-shadow: 0 0 12px rgba(119,114,255,.3) !important;
-}
-
-.price {
-  color: #62e6a5 !important;
-}
-
-.summary-box {
-  background: rgba(7,14,27,.75) !important;
-  border: 1px solid rgba(145,137,255,.35) !important;
-}
-
-.summary-total {
-  color: #ffd479 !important;
-  border-color: #59647d !important;
-}
-
-.player-result {
-  background: rgba(20,65,51,.45) !important;
-  border: 1px solid #3d9c78 !important;
-}
-
-.payment-box {
-  background: rgba(9,16,30,.95) !important;
-  border: 1px solid #ffd479 !important;
-  box-shadow: 0 0 25px rgba(119,114,255,.2) !important;
-}
-
-#qrcode {
-  background: white !important;
-  border: 5px solid white !important;
-  border-radius: 12px !important;
-}
-
-.status {
-  line-height: 1.7 !important;
-}
-
-.note {
-  color: #aebbd2 !important;
-}
-
-.success {
-  color: #62e6a5 !important;
-}
-
-.error {
-  color: #ff9292 !important;
-}
-
-footer {
-  max-width: 650px !important;
-  margin: 25px auto 10px !important;
-  padding: 18px !important;
-  border-top: 1px solid rgba(145,137,255,.3) !important;
-  color: #aebbd2 !important;
-}
-
-@media(max-width:400px) {
-  body {
-    padding: 8px !important;
-  }
-
-  .hero {
-    padding: 19px 15px !important;
-  }
-
-  .hero h1 {
-    font-size: 24px !important;
-  }
-
-  .panel {
-    padding: 13px !important;
-  }
-}
-</style>
-
-
 <header>
- <div class="logo">SNV <span>ROBUX STORE</span></div>
- <div>🎮</div>
+  <div class="brand-row">
+    <img class="brand-logo" src="./logo.jpg" alt="SNV Game Logo">
+    <div class="logo">SNV <span>ROBUX STORE</span></div>
+  </div>
+  <section class="hero">
+    <div class="tag">SNV GAME TOP-UP</div>
+    <h1>ស្វាគមន៍មកកាន់ SNV TOP-UP</h1>
+    <p>ជ្រើសរើសកញ្ចប់ Robux ដែលអ្នកចង់បាន ហើយធ្វើការបញ្ជាទិញបានយ៉ាងងាយស្រួល និងមានសុវត្ថិភាព។</p>
+    <div class="hero-tags">
+      <span>🎮 ROBUX STORE</span>
+      <span>⚡ ងាយស្រួលក្នុងការបញ្ជាទិញ</span>
+      <span>💬 មានជំនួយតាម Telegram</span>
+    </div>
+  </section>
 </header>
-
-<section class="hero">
- <div class="tag">FAST • SAFE • EASY</div>
- <h1>ROBUX TOP UP</h1>
- <p>Get your Robux easily and securely.</p>
-</section>
 
 <main class="container">
 
 <section class="panel">
  <h2>👤 Roblox Username</h2>
  <input id="username" type="text" placeholder="Enter your Roblox Username" maxlength="20" autocomplete="off">
-
  <button class="primary" id="verifyButton" onclick="checkPlayer()">VERIFY PLAYER</button>
  <div id="playerStatus" class="status"></div>
-
  <div id="playerResult" class="player-result">
   <b class="success">✅ Roblox Account Verified</b>
   <div>Username: <b id="resultUsername">-</b></div>
   <div>Display Name: <b id="resultDisplayName">-</b></div>
   <div class="success">Fox Store: Verified Successfully</div>
  </div>
-
  <p class="note">Enter your Roblox Username only. Never enter your Roblox password.</p>
 </section>
 
@@ -549,23 +210,18 @@ footer {
   <div class="summary-row"><span>Package</span><b id="summaryPackage">Not selected</b></div>
   <div class="summary-row summary-total"><span>Total</span><b id="summaryPrice">$0.00</b></div>
  </div>
-
  <p class="note">Payment method: KHQR / Bakong USD</p>
  <button class="primary" id="continueButton" onclick="placeOrder()">CONTINUE TO PAYMENT</button>
  <div id="orderStatus" class="status"></div>
-
  <div class="payment-box" id="paymentBox">
   <h2>💳 Scan KHQR to Pay</h2>
   <div id="qrcode"></div>
-
   <div class="summary-row"><span>Order Code</span><b class="order-code" id="paymentOrderCode">-</b></div>
   <div class="summary-row"><span>Username</span><b id="paymentUsername">-</b></div>
   <div class="summary-row"><span>Robux</span><b id="paymentRobux">-</b></div>
   <div class="summary-row summary-total"><span>Amount</span><b id="paymentAmount">-</b></div>
-
   <p class="note">Scan this QR using Bakong or a supported banking app. Please pay the exact amount.</p>
   <div id="expiryStatus" class="status"></div>
-
   <button class="primary" id="verifyPaymentButton" onclick="verifyPayment()">I HAVE PAID - CHECK PAYMENT</button>
   <div id="paymentStatus" class="status"></div>
  </div>
@@ -582,14 +238,9 @@ footer {
 // =====================================
 // SUPABASE CONFIGURATION
 // =====================================
-
 const SUPABASE_URL = "https://ckqfewtvpirmxcanmyiu.supabase.co";
-
-// ប្ដូរតម្លៃនេះទៅជា Legacy anon key របស់អ្នក
 const SUPABASE_ANON_KEY = "sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";
-
 const SUPABASE_FUNCTIONS = SUPABASE_URL + "/functions/v1";
-
 const LOOKUP_URL = SUPABASE_FUNCTIONS + "/fox-games?action=roblox-lookup";
 const CREATE_URL = SUPABASE_FUNCTIONS + "/robux-create-khqr";
 const VERIFY_URL = SUPABASE_FUNCTIONS + "/robux-verify-payment";
@@ -606,58 +257,34 @@ let paymentChecking = false;
 // =====================================
 // SUPABASE REQUEST
 // =====================================
-
 async function postJSON(url, data) {
-
- if (
-  !SUPABASE_ANON_KEY ||
-  !SUPABASE_ANON_KEY.startsWith("sb_publishable_") ||
-  !/^[\x21-\x7E]+$/.test(SUPABASE_ANON_KEY)
- ) {
+ if (!SUPABASE_ANON_KEY ||
+     !SUPABASE_ANON_KEY.startsWith("sb_publishable_") ||
+     !/^[\x21-\x7E]+$/.test(SUPABASE_ANON_KEY)) {
   throw new Error("Invalid Supabase Publishable Key.");
  }
-
  const response = await fetch(url, {
   method: "POST",
-  headers: {
-   "Content-Type": "application/json",
-   "apikey": SUPABASE_ANON_KEY
-  },
+  headers: {"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY},
   body: JSON.stringify(data)
  });
-
  let result;
-
- try {
-  result = await response.json();
- } catch {
-  throw new Error("Server returned an invalid response.");
- }
-
+ try { result = await response.json(); }
+ catch { throw new Error("Server returned an invalid response."); }
  if (!response.ok || result.success !== true) {
-  throw new Error(
-   result.error ||
-   result.message ||
-   result.code ||
-   "Request failed. Please try again."
-  );
+  throw new Error(result.error || result.message || result.code || "Request failed. Please try again.");
  }
-
  return result;
 }
 
 // =====================================
 // USERNAME INPUT
 // =====================================
-
 const usernameInput = document.getElementById("username");
-
 usernameInput.addEventListener("input", function() {
  verifiedPlayer = null;
-
  document.getElementById("playerResult").style.display = "none";
- document.getElementById("playerStatus").textContent =
-  "Username changed. Please verify again.";
+ document.getElementById("playerStatus").textContent = "Username changed. Please verify again.";
  document.getElementById("playerStatus").className = "status";
  document.getElementById("summaryUsername").textContent = "-";
 });
@@ -665,77 +292,45 @@ usernameInput.addEventListener("input", function() {
 // =====================================
 // ROBLOX LOOKUP
 // =====================================
-
 async function checkPlayer() {
-
  const username = usernameInput.value.trim();
  const status = document.getElementById("playerStatus");
  const button = document.getElementById("verifyButton");
-
  verifiedPlayer = null;
-
  document.getElementById("playerResult").style.display = "none";
  document.getElementById("summaryUsername").textContent = "-";
-
  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
   status.textContent = "Please enter a valid Roblox Username.";
   status.className = "status error";
   return;
  }
-
  button.disabled = true;
  button.textContent = "VERIFYING...";
  status.textContent = "Checking Roblox and Fox Store...";
  status.className = "status";
-
  try {
-
-  const result = await postJSON(LOOKUP_URL, {
-   username: username
-  });
-
-  if (!result.player || !result.fox_lookup) {
-   throw new Error("Invalid verification response.");
-  }
-
+  const result = await postJSON(LOOKUP_URL, {username:username});
+  if (!result.player || !result.fox_lookup) throw new Error("Invalid verification response.");
   if (result.fox_lookup.valid !== true) {
-   throw new Error(
-    result.fox_lookup.error ||
-    "Fox Store could not verify this Roblox account."
-   );
+   throw new Error(result.fox_lookup.error || "Fox Store could not verify this Roblox account.");
   }
-
-  if (usernameInput.value.trim() !== username) {
-   throw new Error("Username changed. Please verify again.");
-  }
-
+  if (usernameInput.value.trim() !== username) throw new Error("Username changed. Please verify again.");
   verifiedPlayer = {
-   player_id: String(result.player.player_id),
-   username: result.player.username,
-   display_name: result.player.display_name
+   player_id:String(result.player.player_id),
+   username:result.player.username,
+   display_name:result.player.display_name
   };
-
-  document.getElementById("resultUsername").textContent =
-   result.player.username;
-
-  document.getElementById("resultDisplayName").textContent =
-   result.player.display_name;
-
+  document.getElementById("resultUsername").textContent = result.player.username;
+  document.getElementById("resultDisplayName").textContent = result.player.display_name;
   document.getElementById("playerResult").style.display = "block";
-  document.getElementById("summaryUsername").textContent =
-   result.player.username;
-
+  document.getElementById("summaryUsername").textContent = result.player.username;
   status.textContent = "Roblox account verified successfully.";
   status.className = "status success";
-
  } catch (error) {
-
   verifiedPlayer = null;
   status.textContent = error.message;
   status.className = "status error";
-
  } finally {
-
   button.disabled = false;
   button.textContent = "VERIFY PLAYER";
  }
@@ -744,126 +339,75 @@ async function checkPlayer() {
 // =====================================
 // SELECT PACKAGE
 // =====================================
-
 function selectPackage(element, amount, price) {
-
  if (orderCreating || currentOrderCode) return;
-
- document.querySelectorAll(".package").forEach(p => {
-  p.classList.remove("selected");
- });
-
+ document.querySelectorAll(".package").forEach(p => p.classList.remove("selected"));
  element.classList.add("selected");
-
  selectedPackage = amount;
  selectedPrice = price;
-
- document.getElementById("summaryPackage").textContent =
-  Number(amount).toLocaleString("en-US") + " Robux";
-
- document.getElementById("summaryPrice").textContent =
-  "$" + Number(price).toFixed(2);
+ document.getElementById("summaryPackage").textContent = Number(amount).toLocaleString("en-US") + " Robux";
+ document.getElementById("summaryPrice").textContent = "$" + Number(price).toFixed(2);
 }
 
 // =====================================
 // CREATE KHQR ORDER
 // =====================================
-
 async function placeOrder() {
-
  const status = document.getElementById("orderStatus");
  const button = document.getElementById("continueButton");
-
  if (orderCreating || currentOrderCode) return;
-
  if (!verifiedPlayer) {
   status.textContent = "Please verify your Roblox Username first.";
   status.className = "status error";
   return;
  }
-
  if (!selectedPackage) {
   status.textContent = "Please select a Robux package.";
   status.className = "status error";
   return;
  }
-
  if (usernameInput.value.trim() !== verifiedPlayer.username) {
   status.textContent = "Please verify your Username again.";
   status.className = "status error";
   return;
  }
-
  orderCreating = true;
  button.disabled = true;
  button.textContent = "CREATING PAYMENT...";
-
- status.textContent = "Creating your KHQR payment...";
+ status.textContent = "Creating your KHQR payment.";
  status.className = "status";
-
  try {
-
   const result = await postJSON(CREATE_URL, {
-   username: verifiedPlayer.username,
-   package_code: String(selectedPackage)
+   username:verifiedPlayer.username,
+   package_code:String(selectedPackage)
   });
-
   if (!result.order || !result.payment || !result.payment.qr) {
    throw new Error("Invalid payment response from server.");
   }
-
   currentOrderCode = result.order.order_code;
   currentExpiry = result.payment.expires_at;
-
-  document.getElementById("paymentOrderCode").textContent =
-   currentOrderCode;
-
-  document.getElementById("paymentUsername").textContent =
-   result.order.username;
-
-  document.getElementById("paymentRobux").textContent =
-   Number(result.order.robux_amount).toLocaleString("en-US") + " Robux";
-
-  document.getElementById("paymentAmount").textContent =
-   "$" + Number(result.order.amount).toFixed(2) + " USD";
-
+  document.getElementById("paymentOrderCode").textContent = currentOrderCode;
+  document.getElementById("paymentUsername").textContent = result.order.username;
+  document.getElementById("paymentRobux").textContent = Number(result.order.robux_amount).toLocaleString("en-US") + " Robux";
+  document.getElementById("paymentAmount").textContent = "$" + Number(result.order.amount).toFixed(2) + " USD";
   const qrContainer = document.getElementById("qrcode");
   qrContainer.innerHTML = "";
-
-  if (typeof QRCode === "undefined") {
-   throw new Error("QR library could not load. Please refresh the page.");
-  }
-
+  if (typeof QRCode === "undefined") throw new Error("QR library could not load. Please refresh the page.");
   new QRCode(qrContainer, {
-   text: result.payment.qr,
-   width: 220,
-   height: 220,
-   correctLevel: QRCode.CorrectLevel.M
+   text:result.payment.qr,width:220,height:220,correctLevel:QRCode.CorrectLevel.M
   });
-
   document.getElementById("paymentBox").style.display = "block";
-
   status.textContent = "KHQR created successfully. Please scan and pay.";
   status.className = "status success";
-
   button.textContent = "ORDER CREATED";
   button.disabled = true;
-
   startExpiryCountdown();
-
-  document.getElementById("paymentBox").scrollIntoView({
-   behavior: "smooth",
-   block: "start"
-  });
-
+  document.getElementById("paymentBox").scrollIntoView({behavior:"smooth",block:"start"});
  } catch (error) {
-
   status.textContent = error.message;
   status.className = "status error";
-
   button.disabled = false;
   button.textContent = "CONTINUE TO PAYMENT";
-
  } finally {
   orderCreating = false;
  }
@@ -872,125 +416,72 @@ async function placeOrder() {
 // =====================================
 // QR EXPIRY COUNTDOWN
 // =====================================
-
 function startExpiryCountdown() {
-
  clearInterval(expiryTimer);
-
  const expiryElement = document.getElementById("expiryStatus");
  const verifyButton = document.getElementById("verifyPaymentButton");
-
  function update() {
-
-  const remaining =
-   new Date(currentExpiry).getTime() - Date.now();
-
+  const remaining = new Date(currentExpiry).getTime() - Date.now();
   if (remaining <= 0) {
-
    clearInterval(expiryTimer);
-
-   expiryElement.textContent =
-    "QR has expired. Please create a new order.";
-
+   expiryElement.textContent = "QR has expired. Please create a new order.";
    expiryElement.className = "status error";
    verifyButton.disabled = true;
    return;
   }
-
   const seconds = Math.floor(remaining / 1000);
-
-  expiryElement.textContent =
-   "QR expires in " + seconds + " seconds.";
-
+  expiryElement.textContent = "QR expires in " + seconds + " seconds.";
   expiryElement.className = "status";
  }
-
  update();
  expiryTimer = setInterval(update, 1000);
 }
 
 // =====================================
-// VERIFY BAKONG PAYMENT
+// VERIFY BAKONG PAYMENT AND DELIVERY
 // =====================================
-
-
 async function verifyPayment() {
  const status = document.getElementById("paymentStatus");
  const button = document.getElementById("verifyPaymentButton");
-
  if (!currentOrderCode) {
   status.textContent = "No active order found.";
   status.className = "status error";
   return;
  }
-
  if (paymentChecking) return;
-
  paymentChecking = true;
  button.disabled = true;
  button.textContent = "CHECKING PAYMENT & DELIVERY...";
-
  status.textContent = "Checking payment and Robux delivery status...";
  status.className = "status";
-
  try {
-  const result = await postJSON(VERIFY_URL, {
-   order_code: currentOrderCode
-  });
-
-  if (result.payment_verified !== true) {
-   throw new Error("Payment has not been verified.");
-  }
-
+  const result = await postJSON(VERIFY_URL, {order_code:currentOrderCode});
+  if (result.payment_verified !== true) throw new Error("Payment has not been verified.");
   clearInterval(expiryTimer);
-
-  const deliveryStatus =
-   String(result.delivery?.status || result.order?.status || "unknown")
-    .toLowerCase();
-
+  const deliveryStatus = String(result.delivery?.status || result.order?.status || "unknown").toLowerCase();
   if (deliveryStatus === "completed") {
-   status.innerHTML =
-    "✅ PAYMENT SUCCESSFUL!<br>" +
-    "🎉 ROBUX DELIVERED SUCCESSFULLY!<br>" +
-    "Your Robux has been sent to your Roblox account.";
-
+   status.innerHTML = "✅ PAYMENT SUCCESSFUL!<br>🎉 ROBUX DELIVERED SUCCESSFULLY!<br>Your Robux has been sent to your Roblox account.";
    status.className = "status success";
    button.textContent = "DELIVERY COMPLETED";
    button.disabled = true;
-
   } else if (deliveryStatus === "processing") {
-   status.innerHTML =
-    "✅ PAYMENT VERIFIED!<br>" +
-    "⏳ ROBUX DELIVERY PROCESSING...<br>" +
-    "Your order has been accepted. Please check again shortly.";
-
+   status.innerHTML = "✅ PAYMENT VERIFIED!<br>⏳ ROBUX DELIVERY PROCESSING...<br>Your order has been accepted. Please check again shortly.";
    status.className = "status success";
    button.textContent = "CHECK DELIVERY STATUS";
-
   } else {
-   status.innerHTML =
-    "✅ PAYMENT VERIFIED!<br>" +
-    "⚠️ PAYMENT RECEIVED, BUT DELIVERY IS NOT CONFIRMED YET.<br>" +
-    "Please check the delivery status again or contact support.";
-
+   status.innerHTML = "✅ PAYMENT VERIFIED!<br>⚠️ PAYMENT RECEIVED, BUT DELIVERY IS NOT CONFIRMED YET.<br>Please check the delivery status again or contact support.";
    status.className = "status";
    button.textContent = "CHECK DELIVERY STATUS";
   }
-
  } catch (error) {
   status.textContent = error.message;
   status.className = "status error";
   button.textContent = "I HAVE PAID - CHECK PAYMENT";
-
  } finally {
   paymentChecking = false;
-
-  if (button.textContent !== "DELIVERY COMPLETED") {
-   button.disabled = false;
-  }
+  if (button.textContent !== "DELIVERY COMPLETED") button.disabled = false;
  }
 }
-
 </script>
 
 </body>
