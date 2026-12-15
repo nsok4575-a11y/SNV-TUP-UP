@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>SNV GAME STORE</title>
 
 <style>
@@ -15,7 +16,8 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: Arial, sans-serif;
-  background: radial-gradient(circle at top, #30205b 0%, #100d20 45%, #080711 100%);
+  background:
+    radial-gradient(circle at top, #30205b 0%, #100d20 45%, #080711 100%);
   color: white;
   display: flex;
   justify-content: center;
@@ -105,11 +107,6 @@ body {
   margin-bottom: 15px;
 }
 
-.waiting {
-  background: rgba(255,190,80,0.12);
-  color: #ffc46b;
-}
-
 .button {
   display: block;
   width: 100%;
@@ -123,16 +120,12 @@ body {
   font-size: 14px;
   font-weight: bold;
   cursor: pointer;
+  transition: 0.3s;
 }
 
 .button:hover {
-  filter: brightness(1.15);
-}
-
-.coming {
-  background: #29243a;
-  color: #b9a8df;
-  cursor: not-allowed;
+  filter: brightness(1.2);
+  transform: scale(1.02);
 }
 
 footer {
@@ -141,7 +134,9 @@ footer {
   margin-top: 40px;
 }
 
+/* MOBILE */
 @media(max-width:600px) {
+
   .games {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -236,7 +231,7 @@ footer {
 
         <a
           class="button"
-          href="1the-spike.html"
+          href="the-spike.html"
         >
           ENTER THE SPIKE
         </a>
@@ -255,8 +250,8 @@ footer {
 
       <div class="game-info">
 
-        <span class="status waiting">
-          COMING SOON
+        <span class="status">
+          AVAILABLE
         </span>
 
         <h2>ROBUX STORE</h2>
@@ -264,11 +259,10 @@ footer {
         <p>Roblox Robux Top-Up</p>
 
         <a
-          class="button coming"
+          class="button"
           href="robox.html"
-          onclick="return false;"
         >
-          COMING SOON
+          ENTER ROBUX STORE
         </a>
 
       </div>
