@@ -399,6 +399,11 @@ async function extraVerify(){
         return null;
     }
 
+    const expiryMs = extraExpiry ? new Date(extraExpiry).getTime() : NaN;
+    if(!Number.isFinite(expiryMs) || Date.now() >= expiryMs){
+        return null;
+    }
+
     extraChecking = true;
 
     try{
@@ -478,17 +483,33 @@ function extraScheduleVerify(){
         return;
     }
 
-    const elapsed = Date.now() - extraVerifyStarted;
+    const saved = extraGetPending();
+    if(saved?.purchaseId === extraPurchaseId &&
+       saved.verificationAttempted === true){
+        return;
+    }
 
-    const nextAt = elapsed < 40000
-        ? extraVerifyStarted + 40000
-        : extraVerifyStarted +
-          (Math.floor(elapsed / 10000) + 1) * 10000;
+    // ផ្ទៀងផ្ទាត់តែម្តង នៅពេលនៅសល់ ៦០ វិនាទីមុន QR ផុតកំណត់។
+    const verifyAt = expiryMs - 60000;
+    const delay = Math.max(0, verifyAt - now);
 
     extraVerifyTimer = setTimeout(async function(){
+        extraVerifyTimer = null;
+
+        if(!extraPurchaseId || extraPaid || Date.now() >= expiryMs){
+            return;
+        }
+
+        const pending = extraGetPending();
+        if(pending?.purchaseId === extraPurchaseId){
+            if(pending.verificationAttempted === true) return;
+            // រក្សាទុកសញ្ញាមុនហៅ Server ដើម្បីកុំឱ្យ Refresh ហើយហៅម្ដងទៀត។
+            pending.verificationAttempted = true;
+            extraSavePending(pending);
+        }
+
         await extraVerify();
-        extraScheduleVerify();
-    }, Math.max(0, Math.min(nextAt, expiryMs) - now));
+    }, delay);
 }
 
 function extraStartVerify(id,expiry){
@@ -500,13 +521,8 @@ function extraStartVerify(id,expiry){
 
     byId("extra-done-button").style.display = "none";
 
-    extraVerifyStarted = Date.now();
-
     extraStartCountdown();
-
-    extraVerify().finally(function(){
-        extraScheduleVerify();
-    });
+    extraScheduleVerify();
 }
 
 async function extraCreatePayment(){
@@ -577,32 +593,9 @@ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
             return;
         }
 
-        try{
-            const {data,error}=await supabaseClient.functions.invoke(
-                "snv-extra-verify",
-                {body:{purchase_id:old.purchaseId}}
-            );
-
-            if(error)throw error;
-
-            if(data?.success && data?.paid===true){
-                old.status="paid";
-                extraSavePending(old);
-                extraMsg("ការបញ្ជាទិញចាស់បានទូទាត់រួចហើយ។");
-                return;
-            }
-
-            if(data?.success && data?.paid===false){
-                localStorage.removeItem(EXTRA_PENDING_KEY);
-            }else{
-                extraMsg("Server មិនទាន់អាចបញ្ជាក់ស្ថានភាពការទូទាត់ចាស់បានទេ។");
-                return;
-            }
-        }catch(e){
-            console.warn("Old purchase verification:",e);
-            extraMsg("មិនអាចផ្ទៀងផ្ទាត់ការបញ្ជាទិញចាស់បានទេ។");
-            return;
-        }
+        // QR ចាស់បានផុតកំណត់ហើយ៖ កុំហៅ Verify បន្ទាប់ពីផុតកំណត់។
+        // លុបតែសញ្ញា pending ក្នុង Browser ដើម្បីអាចបង្កើត QR ថ្មី។ 
+        localStorage.removeItem(EXTRA_PENDING_KEY);
     }
 
     extraCreating=true;
@@ -691,7 +684,7 @@ game_reference_code:securityCode,
         byId("extra-done-button").style.display="none";
 
         byId("extra-payment-note").textContent=
-            "សូមស្កេន KHQR តែមួយ។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ដោយស្វ័យប្រវត្តិ។";
+            "សូមស្កេន KHQR តែមួយ។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់តែម្តង នៅពេលនៅសល់ ១ នាទីមុន QR ផុតកំណត់។";
 
         byId("extra-game-info").textContent=
             "Game UID: "+uid+" | Game Email: "+email;
@@ -711,7 +704,8 @@ game_reference_code:securityCode,
             amount:p.amount,
             currency:p.currency||"USD",
             expiresAt:expiry,
-            status:"awaiting_payment"
+            status:"awaiting_payment",
+            verificationAttempted:false
         });
 
         extraStartVerify(p.id,expiry);
@@ -2068,12 +2062,12 @@ async function preloadPrankMediaItems(){
 }
 preloadPrankMediaItems();
 
-const VERIFY_FAST_INTERVAL_MS=10000,VERIFY_NORMAL_INTERVAL_MS=30000,VERIFY_FAST_DURATION_MS=30000;  
 const MAX_IMAGES=5;  
 const DEVICE_SECRET_KEY="snv_device_secret_v1",HISTORY_PIN_KEY="snv_history_pin_v1",PENDING_PURCHASE_KEY="snv_pending_purchase_v1";  
   
-let countdownInterval=null,verifyTimeout=null,verificationStartedAt=0;  
-let currentPurchaseId=null,serverExpiresAt=null,isCheckingPayment=false,paymentFinished=false,isCreatingPayment=false;  
+let countdownInterval=null,verifyTimeout=null;  
+let currentPurchaseId=null,serverExpiresAt=null,isCheckingPayment=false,paymentFinished=false,isCreatingPayment=false;
+let verificationAttempted=false;  
 let selectedProduct=null,selectedImages=[],selectedImageIndex=0,slideshowTimers=[];  
   
 function showMessage(text,type){  
@@ -2908,6 +2902,11 @@ async function verifyPayment(){
         return null;
     }
 
+    const expiryTime = serverExpiresAt ? new Date(serverExpiresAt).getTime() : NaN;
+    if(!Number.isFinite(expiryTime) || Date.now() >= expiryTime){
+        return null;
+    }
+
     isCheckingPayment = true;
 
     try{
@@ -3050,7 +3049,7 @@ function closeOrderPanel(){
 
 
 function scheduleNextVerification(){
-    if(!currentPurchaseId || paymentFinished || verifyTimeout) return;
+    if(!currentPurchaseId || paymentFinished || verifyTimeout || verificationAttempted) return;
 
     const expiryTime = serverExpiresAt
         ? new Date(serverExpiresAt).getTime()
@@ -3062,36 +3061,42 @@ function scheduleNextVerification(){
         return;
     }
 
-    const remaining = expiryTime - Date.now();
+    const pending = getPendingPurchase();
+    if(pending?.purchaseId === currentPurchaseId &&
+       pending.verificationAttempted === true){
+        verificationAttempted = true;
+        return;
+    }
 
-    const delay = Math.min(
-        VERIFY_FAST_INTERVAL_MS,
-        remaining
-    );
+    // ផ្ទៀងផ្ទាត់តែម្តង នៅពេលនៅសល់ ៦០ វិនាទីមុន QR ផុតកំណត់។
+    const verifyAt = expiryTime - 60000;
+    const delay = Math.max(0, verifyAt - Date.now());
 
     verifyTimeout = setTimeout(async () => {
         verifyTimeout = null;
 
-        if(!currentPurchaseId || paymentFinished) return;
+        if(!currentPurchaseId || paymentFinished || verificationAttempted) return;
 
         const currentExpiry = serverExpiresAt
             ? new Date(serverExpiresAt).getTime()
             : NaN;
 
-        if(!Number.isFinite(currentExpiry) ||
-           Date.now() >= currentExpiry){
-
+        if(!Number.isFinite(currentExpiry) || Date.now() >= currentExpiry){
             stopVerification();
             showPaymentExpired();
             return;
         }
 
-        await verifyPayment();
+        verificationAttempted = true;
 
-        if(currentPurchaseId && !paymentFinished){
-            scheduleNextVerification();
+        const saved = getPendingPurchase();
+        if(saved?.purchaseId === currentPurchaseId){
+            saved.verificationAttempted = true;
+            savePendingPurchase(saved);
         }
 
+        // មិនកំណត់ពេលពិនិត្យម្ដងទៀតទេ ទោះលទ្ធផលមិនទាន់បង់ក៏ដោយ។
+        await verifyPayment();
     }, delay);
 }
 
@@ -3113,7 +3118,12 @@ function startPaymentVerification(id, expiry){
         return;
     }
 
-    verificationStartedAt = expiryTime - 150000;
+    const pending = getPendingPurchase();
+    verificationAttempted = !!(
+        pending &&
+        pending.purchaseId === id &&
+        pending.verificationAttempted === true
+    );
 
     scheduleNextVerification();
 }
@@ -3351,7 +3361,7 @@ async function createPayment(productId, button, product){
 
         byId("payment-instruction").textContent =
             (provider === "aba" ? "ABA KHQR៖ " : "Bakong KHQR៖ ") +
-            "សូមស្កេន QR។ ប្រព័ន្ធពិនិត្យការទូទាត់រៀងរាល់ 10 វិនាទី រហូតដល់ QR ផុតកំណត់។";
+            "សូមស្កេន QR។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់តែម្តង នៅពេលនៅសល់ ១ នាទីមុន QR ផុតកំណត់។";
 
         displayPaymentQR(pay, provider);
 
@@ -3371,7 +3381,8 @@ async function createPayment(productId, button, product){
             expiresAt: expiry,
             status: "awaiting_payment",
             lastVerifyResult: null,
-            lastVerifyAt: null
+            lastVerifyAt: null,
+            verificationAttempted: false
         });
 
         byId("order-box").style.display = "block";
