@@ -5,11 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SNV ROBUX STORE</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js">document.getElementById("continueButton").disabled = true;
-refreshFoxBalance();
-setInterval(refreshFoxBalance, 60000);
-
-</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -63,6 +59,111 @@ footer{text-align:center;padding:25px;color:#777;font-size:12px}
 .package.unavailable{opacity:.42;filter:grayscale(.75);cursor:not-allowed;box-shadow:none}
 .package.unavailable::after{content:attr(data-lock-label);position:absolute;left:8px;right:8px;top:50%;transform:translateY(-50%);padding:9px 5px;text-align:center;border-radius:9px;background:rgba(8,12,28,.92);border:1px solid #7182a8;color:#fff;font-size:11px;font-weight:900;letter-spacing:.3px;pointer-events:none}
 .package.unavailable .package-cart{background:#555b70;color:#ddd}
+
+/* THE SPIKE visual theme — styling only; Robux/payment logic stays unchanged */
+html{min-height:100%;background:#10131e}
+body{
+  margin:0;padding:12px;background:transparent;color:#fff;
+  font-family:Arial,sans-serif;position:relative;isolation:isolate;min-height:100vh
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-color:#10131e;
+  background-image:linear-gradient(rgba(5,10,22,.48),rgba(5,10,22,.62)),url("./volleyball-bg.png");
+  background-position:center center;background-repeat:no-repeat;background-size:cover
+}
+.container{max-width:650px;margin:auto;padding:0 0 20px}
+header{
+  text-align:left;padding:25px 4px 12px;background:transparent;border:0;
+  border-radius:0;margin:0 0 12px;position:relative;box-shadow:none
+}
+.logo{color:#b9b5ff;font-size:21px;font-weight:900}
+.logo span{color:#fff}
+.hero{
+  padding:18px 16px;text-align:left;
+  background:linear-gradient(125deg,rgba(37,41,87,.94),rgba(25,30,53,.94) 58%,rgba(18,24,39,.94));
+  border:1px solid rgba(119,114,255,.42);border-radius:15px;margin:0 0 14px;
+  box-shadow:0 8px 22px rgba(0,0,0,.22)
+}
+.hero h1{font-size:24px;line-height:1.4;margin:0 0 7px;color:#fff}
+.hero p{color:#c2c9dc;font-size:12px;line-height:1.7;margin:0}
+.tag{color:#b9b5ff;font-weight:bold}
+.panel{
+  background:rgba(27,32,48,.91);border:1px solid #6558e8;
+  border-radius:14px;padding:12px;margin-bottom:14px;
+  box-shadow:0 8px 22px rgba(0,0,0,.16)
+}
+h2{font-size:18px;color:#b9b5ff;margin:2px 0 12px}
+input{
+  width:100%;padding:12px;border-radius:8px;background:#101827;
+  border:1px solid #454d68;color:white;font-size:15px;outline:none
+}
+input:focus{border-color:#7772ff;box-shadow:0 0 0 2px rgba(101,88,232,.16)}
+button{border:0;border-radius:8px;padding:10px 7px;font-size:13px}
+.primary{background:linear-gradient(135deg,#6558e8,#4938bd);color:#fff}
+.secondary{background:#303950;color:#fff}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.package{
+  min-width:0;padding:7px;background:rgba(34,40,59,.94);
+  border:1px solid #454d68;border-radius:10px;box-shadow:none;
+  text-align:center;transition:background .16s,border-color .16s,transform .16s
+}
+.package:active{background:#303750}
+.package.selected{
+  border:1px solid #7772ff;
+  background:linear-gradient(135deg,rgba(41,40,92,.98),rgba(16,19,30,.98));
+  box-shadow:0 0 0 1px rgba(119,114,255,.25),0 0 14px rgba(101,88,232,.22)
+}
+.package-art{
+  height:auto;aspect-ratio:16/9;min-height:92px;padding:7px;
+  border-radius:7px;background:#101827;border:1px solid #454d68;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center
+}
+.package .robux{font-size:22px;font-weight:900;color:#fff;line-height:1.2}
+.package .free-item{font-size:11px;font-weight:700;color:#b9b5ff;margin-top:4px}
+.package .coin{width:58px;height:58px;object-fit:contain;margin:4px auto 0}
+.package-bottom{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px 2px 1px}
+.package .price{color:#62e6a5;margin:0;font-size:16px;font-weight:900;white-space:nowrap}
+.package-cart{
+  width:31px;height:31px;flex:0 0 31px;border-radius:7px;
+  background:linear-gradient(135deg,#6558e8,#4938bd);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:none
+}
+.package.selected .package-cart{background:#6558e8;color:#fff}
+.wallet-box{
+  background:linear-gradient(125deg,rgba(37,41,87,.94),rgba(18,24,39,.94));
+  border:1px solid rgba(119,114,255,.55);border-radius:12px;padding:12px;margin:0 0 12px
+}
+.wallet-title{color:#b9b5ff}
+.wallet-value{font-size:22px;color:#62e6a5}
+.wallet-hint{color:#c2c9dc}
+.note{font-size:11px;color:#aeb7ce;line-height:1.6}
+.status{font-size:13px;color:#b9b5ff}
+.success{color:#62e6a5}
+.error{color:#ffd7dc}
+.player-result,.summary-box,.payment-box{
+  background:rgba(16,24,39,.96);border:1px solid #454d68;border-radius:10px
+}
+.summary-total{color:#b9b5ff;border-color:#454d68}
+#qrcode{background:#fff;border-radius:10px}
+.order-code{color:#b9b5ff}
+footer{color:#8993ae}
+.package.unavailable{opacity:.5;filter:grayscale(.65)}
+.package.unavailable::after{
+  background:rgba(16,19,30,.94);border:1px solid #7772ff;color:#e0e5f3;
+  font-size:10px;border-radius:7px
+}
+@media(max-width:400px){
+  body{padding:9px}
+  .container{padding:0 0 16px}
+  .panel{padding:10px}
+  .package-art{min-height:82px}
+  .package .robux{font-size:19px}
+  .package .coin{width:49px;height:49px}
+  .package .price{font-size:15px}
+}
+
 </style>
 </head>
 
@@ -681,6 +782,10 @@ async function verifyPayment() {
   }
  }
 }
+
+document.getElementById("continueButton").disabled = true;
+refreshFoxBalance();
+setInterval(refreshFoxBalance, 60000);
 
 </script>
 
