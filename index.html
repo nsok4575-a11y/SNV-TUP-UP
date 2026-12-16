@@ -1,201 +1,381 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090914">
-  <title>SNV GAME STORE</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090914">
+<title>SNV GAME STORE</title>
 
-  <!-- SNV logo for Chrome tab, bookmarks and Android home-screen shortcut -->
-  <link rel="icon" href="./logo.jpg?v=2" type="image/jpeg">
-  <link rel="shortcut icon" href="./logo.jpg?v=2" type="image/jpeg">
-  <link rel="apple-touch-icon" href="./logo.jpg?v=2">
+<link rel="icon" href="./logo.jpg?v=2" type="image/jpeg">
+<link rel="shortcut icon" href="./logo.jpg?v=2" type="image/jpeg">
+<link rel="apple-touch-icon" href="./logo.jpg?v=2">
 
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: 28px 16px 22px;
-      color: #fff;
-      font-family: Arial, sans-serif;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(91, 57, 180, .28), transparent 42%),
-        #090914;
-    }
-    .page { width: min(100%, 980px); margin: 0 auto; }
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 11px;
-      margin: 8px auto 9px;
-    }
-    .brand img {
-      width: 42px;
-      height: 42px;
-      object-fit: cover;
-      border-radius: 11px;
-      border: 1px solid rgba(255,255,255,.25);
-      background: #17172b;
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: clamp(23px, 5vw, 34px);
-      font-weight: 900;
-      letter-spacing: 1.5px;
-    }
-    .subtitle {
-      margin: 0 0 28px;
-      color: #aaa6c5;
-      text-align: center;
-      font-size: 12px;
-      letter-spacing: 3px;
-    }
-    .games {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-    .game-card {
-      min-width: 0;
-      overflow: hidden;
-      border: 1px solid rgba(170,145,255,.23);
-      border-radius: 19px;
-      background: linear-gradient(155deg, #19172c, #10101d 75%);
-      box-shadow: 0 12px 30px rgba(0,0,0,.28);
-    }
-    .game-image {
-      display: block;
-      width: 100%;
-      height: clamp(145px, 27vw, 260px);
-      object-fit: cover;
-      background: #1a1930;
-    }
-    .game-content { padding: 16px; }
-    .game-name {
-      margin: 0 0 9px;
-      font-size: clamp(15px, 2.7vw, 22px);
-      font-weight: 900;
-      letter-spacing: .5px;
-    }
-    .available {
-      display: inline-block;
-      margin-bottom: 13px;
-      padding: 5px 9px;
-      border-radius: 20px;
-      color: #9fffc4;
-      background: rgba(30,190,100,.13);
-      font-size: 10px;
-      font-weight: bold;
-      letter-spacing: 1px;
-    }
-    .enter {
-      display: block;
-      width: 100%;
-      padding: 12px 8px;
-      border-radius: 10px;
-      color: #fff;
-      background: linear-gradient(100deg, #7548ee, #a044ef);
-      text-align: center;
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: .5px;
-    }
-    .enter:active { transform: scale(.98); }
-    footer {
-      margin-top: 28px;
-      color: #77738f;
-      text-align: center;
-      font-size: 11px;
-    }
-    @media (max-width: 480px) {
-      body { padding: 22px 10px 18px; }
-      .games { gap: 10px; }
-      .game-content { padding: 10px; }
-      .game-image { height: 145px; }
-      .game-name { font-size: 14px; }
-      .enter { padding: 10px 5px; font-size: 10px; }
-      .subtitle { margin-bottom: 20px; font-size: 10px; }
-    }
+<style>
+*{box-sizing:border-box}
 
-    .terms-overlay{display:none;position:fixed;inset:0;z-index:9999;padding:16px;align-items:center;justify-content:center;background:rgba(0,0,0,.84)}
-    .terms-modal{width:min(100%,470px);max-height:90vh;overflow:auto;padding:22px;border:1px solid #7950b8;border-radius:17px;background:#17172b;box-shadow:0 18px 55px rgba(0,0,0,.55)}
-    .terms-modal h2{margin:0 0 10px;color:#d1a8ff;font-size:20px}
-    .terms-modal p{color:#c9c4d8;font-size:13px;line-height:1.6}
-    .terms-modal ul{padding-left:22px;color:#fff;font-size:14px;line-height:1.9}
-    .terms-warning{margin:14px 0;padding:12px;border-radius:10px;color:#ffd98b;background:#382b16;font-size:13px;line-height:1.65}
-    .terms-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
-    .terms-actions button{margin:0;min-height:44px}
-    .terms-cancel{background:#343451}
-    .terms-accept{background:linear-gradient(90deg,#8148ff,#bd65ff)}
+body{
+  margin:0;
+  min-height:100vh;
+  padding:28px 16px 22px;
+  color:#fff;
+  font-family:Arial,sans-serif;
+  background:
+    radial-gradient(circle at 50% 0%,rgba(91,57,180,.28),transparent 42%),
+    #090914;
+}
 
-  </style>
+.page{width:min(100%,980px);margin:0 auto}
+
+.brand{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:11px;
+  margin:8px auto 9px;
+}
+
+.brand img{
+  width:42px;
+  height:42px;
+  object-fit:cover;
+  border-radius:11px;
+  border:1px solid rgba(255,255,255,.25);
+  background:#17172b;
+}
+
+.brand h1{
+  margin:0;
+  font-size:clamp(23px,5vw,34px);
+  font-weight:900;
+  letter-spacing:1.5px;
+}
+
+.subtitle{
+  margin:0 0 28px;
+  color:#aaa6c5;
+  text-align:center;
+  font-size:12px;
+  letter-spacing:3px;
+}
+
+.games{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px;
+}
+
+.game-card{
+  min-width:0;
+  overflow:hidden;
+  border:1px solid rgba(170,145,255,.23);
+  border-radius:19px;
+  background:linear-gradient(155deg,#19172c,#10101d 75%);
+  box-shadow:0 12px 30px rgba(0,0,0,.28);
+}
+
+.game-image{
+  display:block;
+  width:100%;
+  height:clamp(145px,27vw,260px);
+  object-fit:cover;
+  background:#1a1930;
+}
+
+.game-content{padding:16px}
+
+.game-name{
+  margin:0 0 9px;
+  font-size:clamp(15px,2.7vw,22px);
+  font-weight:900;
+  letter-spacing:.5px;
+}
+
+.available{
+  display:inline-block;
+  margin-bottom:13px;
+  padding:5px 9px;
+  border-radius:20px;
+  color:#9fffc4;
+  background:rgba(30,190,100,.13);
+  font-size:10px;
+  font-weight:bold;
+  letter-spacing:1px;
+}
+
+.enter{
+  display:block;
+  width:100%;
+  padding:12px 8px;
+  border:0;
+  border-radius:10px;
+  color:#fff;
+  background:linear-gradient(100deg,#7548ee,#a044ef);
+  text-align:center;
+  text-decoration:none;
+  font-size:12px;
+  font-weight:900;
+  letter-spacing:.5px;
+  cursor:pointer;
+}
+
+.enter:active{transform:scale(.98)}
+
+footer{
+  margin-top:28px;
+  color:#77738f;
+  text-align:center;
+  font-size:11px;
+}
+
+@media(max-width:480px){
+  body{padding:22px 10px 18px}
+  .games{gap:10px}
+  .game-content{padding:10px}
+  .game-image{height:145px}
+  .game-name{font-size:14px}
+  .enter{padding:10px 5px;font-size:10px}
+  .subtitle{margin-bottom:20px;font-size:10px}
+}
+
+/* ROBUX TERMS */
+.terms-overlay{
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  padding:16px;
+  align-items:center;
+  justify-content:center;
+  background:rgba(0,0,0,.84);
+}
+
+.terms-modal{
+  width:min(100%,470px);
+  max-height:90vh;
+  overflow:auto;
+  padding:22px;
+  border:1px solid #7950b8;
+  border-radius:17px;
+  background:#17172b;
+  box-shadow:0 18px 55px rgba(0,0,0,.55);
+}
+
+.terms-modal h2{
+  margin:0 0 10px;
+  color:#d1a8ff;
+  font-size:20px;
+}
+
+.terms-modal p{
+  color:#c9c4d8;
+  font-size:13px;
+  line-height:1.6;
+}
+
+.terms-modal ul{
+  padding-left:22px;
+  color:#fff;
+  font-size:14px;
+  line-height:1.9;
+}
+
+.terms-warning{
+  margin:14px 0;
+  padding:12px;
+  border-radius:10px;
+  color:#ffd98b;
+  background:#382b16;
+  font-size:13px;
+  line-height:1.65;
+}
+
+.terms-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin-top:16px;
+}
+
+.terms-actions button{margin:0;min-height:44px}
+.terms-cancel{background:#343451}
+.terms-accept{background:linear-gradient(90deg,#8148ff,#bd65ff)}
+
+/* SMALL FOX WALLET STICKER */
+.fox-sticker{
+  position:fixed;
+  top:10px;
+  right:10px;
+  z-index:9000;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 9px;
+  border:1px solid rgba(173,135,255,.5);
+  border-radius:30px;
+  background:#21183a;
+  box-shadow:0 3px 12px rgba(0,0,0,.4);
+  font-size:11px;
+  font-weight:bold;
+  white-space:nowrap;
+}
+
+.fox-sticker .fox-icon{font-size:13px}
+.fox-sticker .fox-money{color:#70ffb0;font-size:12px}
+.fox-sticker.low .fox-money{color:#ff7777}
+</style>
 </head>
+
 <body>
-  <main class="page">
-    <header>
-      <div class="brand">
-        <img src="./logo.jpg" alt="SNV Logo">
-        <h1>SNV GAME STORE</h1>
-      </div>
-      <p class="subtitle">GAMING TOP-UP CENTER</p>
-    </header>
 
-    <section class="games" aria-label="Available games">
-      <article class="game-card">
-        <img class="game-image"
-             src="./the-spike.jpg"
-             alt="The Spike Volleyball"
-             onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=900&q=85';">
-        <div class="game-content">
-          <h2 class="game-name">THE SPIKE</h2>
-          <span class="available">AVAILABLE</span>
-          <a class="enter" href="./the-spike.html">ENTER THE SPIKE</a>
-        </div>
-      </article>
+<main class="page">
 
-      <article class="game-card">
-        <img class="game-image"
-             src="./robux.jpg"
-             alt="Robux Gaming"
-             onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?auto=format&fit=crop&w=900&q=85';">
-        <div class="game-content">
-          <h2 class="game-name">ROBUX STORE</h2>
-          <span class="available">AVAILABLE</span>
-          <button class="enter" type="button" onclick="openRobuxTerms()">ENTER ROBUX STORE</button>
-        </div>
-      </article>
-    </section>
+<header>
+  <div class="brand">
+    <img src="./logo.jpg" alt="SNV Logo">
+    <h1>SNV GAME STORE</h1>
+  </div>
+  <p class="subtitle">GAMING TOP-UP CENTER</p>
+</header>
 
+<section class="games" aria-label="Available games">
 
-  <div class="terms-overlay" id="robuxTermsOverlay" role="dialog" aria-modal="true" aria-labelledby="robuxTermsTitle">
-    <div class="terms-modal">
-      <h2 id="robuxTermsTitle">⚠️ ROBUX ACCOUNT REQUIREMENTS</h2>
-      <p>សូមអានលក្ខខណ្ឌខាងក្រោមមុនពេលចូលទៅកាន់ ROBUX STORE៖</p>
-      <ul>
-        <li>អាយុគណនីត្រូវកំណត់ 16+។</li>
-        <li>មិនទទួល Child Accounts។</li>
-        <li>មិនមាន Parental Controls ឬ Restrictions។</li>
-        <li>គណនីត្រូវអាចទទួល Robux បាន។</li>
-        <li>ត្រូវផ្តល់ Roblox Username ត្រឹមត្រូវ។</li>
-      </ul>
-      <div class="terms-warning">⚠️ សូមពិនិត្យលក្ខខណ្ឌខាងលើមុនពេលបញ្ជាទិញ ដើម្បីជៀសវាងបញ្ហាក្នុងការដឹកជញ្ជូន Robux។</div>
-      <div class="terms-actions">
-        <button type="button" class="terms-cancel" onclick="closeRobuxTerms()">ត្រឡប់ក្រោយ</button>
-        <button type="button" class="terms-accept" onclick="acceptRobuxTerms()">យល់ព្រម និងបន្ត</button>
-      </div>
+  <article class="game-card">
+    <img class="game-image"
+         src="./the-spike.jpg"
+         alt="The Spike Volleyball"
+         onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=900&q=85';">
+
+    <div class="game-content">
+      <h2 class="game-name">THE SPIKE</h2>
+      <span class="available">AVAILABLE</span>
+      <a class="enter" href="./the-spike.html">ENTER THE SPIKE</a>
+    </div>
+  </article>
+
+  <article class="game-card">
+    <img class="game-image"
+         src="./robux.jpg"
+         alt="Robux Gaming"
+         onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?auto=format&fit=crop&w=900&q=85';">
+
+    <div class="game-content">
+      <h2 class="game-name">ROBUX STORE</h2>
+      <span class="available">AVAILABLE</span>
+      <button class="enter" type="button" onclick="openRobuxTerms()">ENTER ROBUX STORE</button>
+    </div>
+  </article>
+
+</section>
+
+<div class="terms-overlay" id="robuxTermsOverlay"
+     role="dialog" aria-modal="true"
+     aria-labelledby="robuxTermsTitle">
+
+  <div class="terms-modal">
+    <h2 id="robuxTermsTitle">⚠️ ROBUX ACCOUNT REQUIREMENTS</h2>
+
+    <p>សូមអានលក្ខខណ្ឌខាងក្រោមមុនពេលចូលទៅកាន់ ROBUX STORE៖</p>
+
+    <ul>
+      <li>អាយុគណនីត្រូវកំណត់ 16+។</li>
+      <li>មិនទទួល Child Accounts។</li>
+      <li>មិនមាន Parental Controls ឬ Restrictions។</li>
+      <li>គណនីត្រូវអាចទទួល Robux បាន។</li>
+      <li>ត្រូវផ្តល់ Roblox Username ត្រឹមត្រូវ។</li>
+    </ul>
+
+    <div class="terms-warning">
+      ⚠️ សូមពិនិត្យលក្ខខណ្ឌខាងលើមុនពេលបញ្ជាទិញ ដើម្បីជៀសវាងបញ្ហាក្នុងការដឹកជញ្ជូន Robux។
+    </div>
+
+    <div class="terms-actions">
+      <button type="button" class="terms-cancel enter" onclick="closeRobuxTerms()">ត្រឡប់ក្រោយ</button>
+      <button type="button" class="terms-accept enter" onclick="acceptRobuxTerms()">យល់ព្រម និងបន្ត</button>
     </div>
   </div>
-  <script>
-    function openRobuxTerms(){document.getElementById("robuxTermsOverlay").style.display="flex";}
-    function closeRobuxTerms(){document.getElementById("robuxTermsOverlay").style.display="none";}
-    function acceptRobuxTerms(){window.location.href="./robox.html";}
-    document.getElementById("robuxTermsOverlay").addEventListener("click",function(event){if(event.target===this)closeRobuxTerms();});
-  </script>
+</div>
 
-    <footer>© 2026 SNV GAME STORE. ALL RIGHTS RESERVED.</footer>
-  </main>
+<footer>© 2026 SNV GAME STORE. ALL RIGHTS RESERVED.</footer>
+
+</main>
+
+<!-- FOX WALLET STICKER -->
+<div class="fox-sticker" id="foxSticker">
+  <span class="fox-icon">🦊</span>
+  <span>WALLET</span>
+  <span class="fox-money" id="foxBalance">$--</span>
+</div>
+
+<script>
+function openRobuxTerms(){
+  document.getElementById("robuxTermsOverlay").style.display="flex";
+}
+
+function closeRobuxTerms(){
+  document.getElementById("robuxTermsOverlay").style.display="none";
+}
+
+function acceptRobuxTerms(){
+  window.location.href="./robox.html";
+}
+
+document.getElementById("robuxTermsOverlay").addEventListener("click",function(event){
+  if(event.target===this)closeRobuxTerms();
+});
+
+/* FOX WALLET BALANCE */
+const FOX_BALANCE_URL =
+  "https://ckqfewtvpirmxcanmyiu.supabase.co/functions/v1/fox-games?action=balance";
+
+/* ដាក់ Supabase Publishable Key របស់អ្នកនៅទីនេះ */
+const SUPABASE_PUBLISHABLE_KEY = "https://nsok4575-a11y.github.io/SNV-TUP-UP/";
+
+async function loadFoxBalance(){
+  const balanceElement=document.getElementById("foxBalance");
+  const sticker=document.getElementById("foxSticker");
+
+  if(!SUPABASE_PUBLISHABLE_KEY ||
+     SUPABASE_PUBLISHABLE_KEY.includes("PASTE_YOUR")){
+    balanceElement.textContent="$--";
+    return;
+  }
+
+  try{
+    const response=await fetch(FOX_BALANCE_URL,{
+      method:"GET",
+      headers:{
+        "apikey":SUPABASE_PUBLISHABLE_KEY
+      },
+      cache:"no-store"
+    });
+
+    const result=await response.json();
+
+    if(!response.ok || result.success!==true){
+      throw new Error("Balance request failed");
+    }
+
+    const balance=Number(result.balance);
+
+    if(!Number.isFinite(balance)){
+      throw new Error("Invalid balance");
+    }
+
+    balanceElement.textContent="$"+balance.toFixed(2);
+
+    sticker.classList.toggle("low",balance<5);
+
+  }catch(error){
+    balanceElement.textContent="$--";
+    sticker.classList.remove("low");
+  }
+}
+
+/* Check immediately and every 60 seconds */
+loadFoxBalance();
+setInterval(loadFoxBalance,60000);
+</script>
+
 </body>
 </html>
