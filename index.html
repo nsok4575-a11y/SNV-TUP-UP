@@ -1,380 +1,4585 @@
+<!DOCTYPE html>  <html lang="km">  
+<head>  
+<meta charset="UTF-8">  
+<meta name="viewport" content="width=device-width, initial-scale=1.0">  
+<title>SNV Game Top-up</title>  
+<link rel="icon" type="image/jpeg" href="./logo.jpg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>  
+<script>  
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#090914">
-<title>SNV GAME STORE</title>
+const EXTRA_CATEGORIES = [
+    "🎉 EVENT 1",
+    "🎉 EVENT 2",
+    "⭐ RECOMMENDED",
+    "🕐 WEEKLY & MONTHLY",
+    "🏐 BASIC",
+    "🎽 S POINT",
+    "🔥 COLOSSEUM",
+    "🏆 LEAGUE"
+];
 
-<link rel="icon" href="./logo.jpg?v=2" type="image/jpeg">
-<link rel="shortcut icon" href="./logo.jpg?v=2" type="image/jpeg">
-<link rel="apple-touch-icon" href="./logo.jpg?v=2">
+const EXTRA_PENDING_KEY = "snv_extra_pending_purchase_v1";
 
-<style>
+let extraProducts = [];
+let extraSelectedProducts = [];
+let extraActiveCategory = "RECOMMENDED";
+let extraCatalogReadyPromise = null;
+
+let extraPurchaseId = null;
+let extraExpiry = null;
+let extraVerifyTimer = null;
+let extraCountdownTimer = null;
+
+let extraChecking = false;
+let extraPaid = false;
+let extraManualCheckAttempted = false;
+let extraCreating = false;
+let extraVerifyStarted = 0;
+  function byId(id){return document.getElementById(id)}
+
+function extraMsg(text,type="error"){
+const el=byId("extra-shop-message");
+el.textContent=text;
+el.className="message "+type;
+el.style.display="block";
+}
+function extraImageUrl(value) {
+  if (!value || typeof value !== "string") return "";
+
+  const v = value.trim();
+
+  if (/^https?:\/\//i.test(v)) return v;
+
+  const clean = v
+    .replace(/^\/+/, "")
+    .replace(/^snv-extra-images\//, "");
+
+  return SUPABASE_URL +
+    "/storage/v1/object/public/snv-extra-images/" +
+    clean.split("/").map(encodeURIComponent).join("/");
+}
+function extraDisplayTitle(value){
+return String(value||"").replace(/^\spackage\s/i,"").trim()||String(value||"");
+}
+function extraImages(p){
+let list=Array.isArray(p.image_urls)?p.image_urls:[];
+if(typeof p.image_urls==="string"){
+try{list=JSON.parse(p.image_urls)}catch(e){list=[]}
+}
+const urls=[p.image_url,...list.map(x=>typeof x==="string"?x:(x?.image_url||x?.url||x?.path||""))];
+return [...new Set(urls.map(extraImageUrl).filter(Boolean))];
+}
+function extraShowView(show){
+byId("extra-shop-view").style.display="block";
+}
+function extraCategoryValue(label) {
+    const value = String(label || "")
+        .replace(/^[⭐🕐🏐🎽🔥🏆🎉]\s*/u, "")
+        .trim()
+        .toUpperCase();
+
+    if (value === "EVENT 1") return "EVENT_1";
+    if (value === "EVENT 2") return "EVENT_2";
+
+    return value;
+}
+
+
+let snvVisibleEventCategories = new Set();
+
+function extraRenderCategories() {
+    const nav = byId("extra-categories");
+    if (!nav) return;
+
+    nav.innerHTML = "";
+
+    EXTRA_CATEGORIES.forEach(cat => {
+        const categoryValue = extraCategoryValue(cat);
+        if (
+    (categoryValue === "EVENT_1" ||
+     categoryValue === "EVENT_2") &&
+    !snvVisibleEventCategories.has(categoryValue)
+) {
+    return;
+}
+
+      
+
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "extra-category" +
+            (categoryValue === extraActiveCategory ? " active" : "");
+
+        if (categoryValue === "EVENT_1" ||
+            categoryValue === "EVENT_2") {
+
+            const index = categoryValue === "EVENT_1" ? 1 : 2;
+
+            const title = document.createElement("span");
+            title.textContent = cat;
+
+            const timer = document.createElement("span");
+            timer.id = "snv-event-" + index + "-timer";
+            timer.className = "snv-event-timer";
+
+            b.append(title, timer);
+        } else {
+            b.textContent = cat;
+        }
+
+        b.addEventListener("click", () => {
+            extraActiveCategory = categoryValue;
+            extraRenderCategories();
+            extraRenderProducts();
+        });
+
+        nav.appendChild(b);
+    });
+}
+
+
+
+function extraRenderProducts(){
+    const grid=byId("extra-products-grid");
+    grid.innerHTML="";
+
+    const rows=extraProducts.filter(p=>
+        String(p.category||"BASIC").trim().toUpperCase()===extraActiveCategory
+    );
+
+    if(!rows.length){
+        grid.innerHTML='<p class="empty-message">មិនមានកញ្ចប់ក្នុងប្រភេទនេះទេ។</p>';
+        return;
+    }
+
+    rows.forEach(p=>{
+        const card=document.createElement("article");
+        card.className="extra-card";
+
+        const frame=document.createElement("div");
+        frame.className="extra-image-frame";
+
+        const img=document.createElement("img");
+        img.className="extra-card-image";
+        img.alt=extraDisplayTitle(p.title);
+
+        const urls=extraImages(p);
+        if(urls.length){
+            img.src=urls[0];
+            img.style.cursor="zoom-in";
+            img.addEventListener("click",()=>extraOpenImage(p));
+            img.onerror=()=>{img.style.display="none"};
+        }
+
+        const price=document.createElement("div");
+        price.className="extra-card-price";
+        const n=Number(p.price);
+        price.textContent=Number.isFinite(n)
+            ?n.toFixed(2)+" "+(p.currency||"USD")
+            :"-";
+
+        const buy=document.createElement("button");
+        buy.type="button";
+        buy.className="extra-buy";
+
+        const selected=extraSelectedProducts.some(x=>x.id===p.id);
+        buy.textContent=selected?"បានជ្រើសរើស ✓":"ជ្រើសរើស";
+        buy.style.background=selected?"#16834a":"";
+
+        buy.addEventListener("click",()=>{
+            const index=extraSelectedProducts.findIndex(x=>x.id===p.id);
+
+            if(index>=0){
+                extraSelectedProducts.splice(index,1);
+            }else{
+                if(extraSelectedProducts.length>=10){
+                    extraMsg("អាចជ្រើសរើសបានអតិបរមា ១០ កញ្ចប់ប៉ុណ្ណោះ។");
+                    return;
+                }
+                extraSelectedProducts.push(p);
+            }
+
+            extraRenderProducts();
+        });
+
+        frame.appendChild(img);
+        card.append(frame,price,buy);
+        grid.appendChild(card);
+    });
+
+    extraUpdateSelectionSummary();
+}
+
+let extraSelectionBarPlaceholder = null;
+
+function extraUpdateSelectionSummary(){
+    const bar=byId("extra-selection-summary");
+    if(!bar)return;
+
+    // កុំឱ្យ class ចាស់លាក់ផ្ទាំងជ្រើសរើស TOP UP
+    // បើផ្ទាំង KHQR របស់ TOP UP មិនបានបើកទេ។
+    const paymentBox=byId("extra-payment-box");
+    const paymentIsOpen=paymentBox && paymentBox.style.display==="block";
+    if(!paymentIsOpen){
+        document.body.classList.remove("extra-payment-open");
+    }
+
+    // On phones, move the bar directly under <body> so parent containers
+    // cannot clip it or change the fixed-position containing block.
+    if(window.matchMedia("(max-width:700px)").matches){
+        if(bar.parentElement !== document.body){
+            if(!extraSelectionBarPlaceholder){
+                extraSelectionBarPlaceholder=document.createComment("extra-selection-summary-position");
+                bar.parentNode.insertBefore(extraSelectionBarPlaceholder,bar);
+            }
+            document.body.appendChild(bar);
+        }
+    }else if(extraSelectionBarPlaceholder && extraSelectionBarPlaceholder.parentNode){
+        extraSelectionBarPlaceholder.parentNode.insertBefore(bar,extraSelectionBarPlaceholder);
+        extraSelectionBarPlaceholder.remove();
+        extraSelectionBarPlaceholder=null;
+    }
+
+    const count=extraSelectedProducts.length;
+    if(count===0){
+        bar.classList.remove("is-visible");
+        document.body.classList.remove("extra-has-selection");
+        return;
+    }
+
+    const total=extraSelectedProducts.reduce(
+        (sum,p)=>sum+Number(p.price||0),0
+    );
+    const currency=(extraSelectedProducts[0]?.currency||"USD").toUpperCase();
+    const products=extraSelectedProducts
+        .map(p=>extraDisplayTitle(p.title))
+        .filter(Boolean)
+        .join(", ");
+
+    byId("extra-selection-total").textContent=
+        "Total: "+(currency==="USD"?"$":"")+total.toFixed(2)+
+        (currency==="USD"?"":" "+currency);
+    byId("extra-selection-products").textContent="Product: "+products;
+
+    bar.classList.add("is-visible");
+    document.body.classList.add("extra-has-selection");
+}
+
+async function extraLoadProducts() {
+    try {
+        const { data, error } = await supabaseClient
+            .from("snv_extra_catalog")
+            .select("*")
+            .eq("available", true)
+            .eq("is_archived", false)
+            .order("sort_order", { ascending: true });
+
+        if (error) throw error;
+
+        extraProducts = Array.isArray(data) ? data : [];
+
+        console.log("SNV EXTRA PRODUCTS:", extraProducts);
+
+        extraRenderProducts();
+
+        return extraProducts;
+
+    } catch (error) {
+        console.error("SNV EXTRA LOAD ERROR:", error);
+
+        extraProducts = [];
+
+        const grid = byId("extra-products-grid");
+
+        if (grid) {
+            grid.innerHTML =
+                '<p class="empty-message">មិនអាចផ្ទុកកញ្ចប់បានទេ។ សូមព្យាយាមម្ដងទៀត។</p>';
+        }
+
+        return [];
+    }
+}
+
+function extraOpenImage(p){
+const urls=extraImages(p);
+if(!urls.length)return;
+byId("extra-image-preview").src=urls[0];
+byId("extra-image-preview-title").textContent=extraDisplayTitle(p.title);
+byId("extra-image-modal").classList.add("show");
+document.body.style.overflow="hidden";
+}
+function extraCloseImage(){
+byId("extra-image-modal").classList.remove("show");
+byId("extra-image-preview").src="";
+document.body.style.overflow="";
+}
+
+function extraOpenBuy(products){
+    extraSelectedProducts=Array.isArray(products)?products:[products];
+
+    const names=extraSelectedProducts.map((p,i)=>
+        (i+1)+". "+extraDisplayTitle(p.title)+
+        " — "+Number(p.price).toFixed(2)+" "+(p.currency||"USD")
+    );
+
+    const total=extraSelectedProducts.reduce(
+        (sum,p)=>sum+Number(p.price||0),0
+    );
+
+    byId("extra-selected-name").textContent=names.join("\n");
+    byId("extra-selected-price").textContent=
+        "សរុប: "+total.toFixed(2)+" "+
+        (extraSelectedProducts[0]?.currency||"USD");
+
+    ["extra-game-uid","extra-game-email","extra-game-case","extra-game-reference"]
+        .forEach(id=>byId(id).value="");
+
+    byId("extra-buy-modal").classList.add("show");
+    document.body.style.overflow="hidden";
+}
+
+function extraCloseBuy(){
+byId("extra-buy-modal").classList.remove("show");
+document.body.style.overflow="";
+}
+function extraClosePayment(){
+    byId("extra-payment-box").style.display = "none";
+    document.body.classList.remove("extra-payment-open");
+}
+function extraSavePending(p){
+localStorage.setItem(EXTRA_PENDING_KEY,JSON.stringify(p));
+}
+function extraGetPending(){
+try{return JSON.parse(localStorage.getItem(EXTRA_PENDING_KEY)||"null")}
+catch(e){return null}
+}
+function extraStopTimers(){
+if(extraVerifyTimer)clearTimeout(extraVerifyTimer);
+if(extraCountdownTimer)clearInterval(extraCountdownTimer);
+extraVerifyTimer=null;
+extraCountdownTimer=null;
+}
+function extraStartCountdown(){
+    if(extraCountdownTimer){
+        clearInterval(extraCountdownTimer);
+        extraCountdownTimer=null;
+    }
+
+    const tick = ()=>{
+        if(extraPaid) return false;
+
+        const expiryMs = new Date(extraExpiry).getTime();
+        if(!Number.isFinite(expiryMs)) return false;
+
+        const sec = Math.max(
+            0,
+            Math.ceil((expiryMs - Date.now()) / 1000)
+        );
+
+        byId("extra-countdown").textContent =
+            String(Math.floor(sec / 60)).padStart(2,"0") +
+            ":" +
+            String(sec % 60).padStart(2,"0");
+
+        if(sec <= 0){
+            byId("extra-manual-check-button").style.display="none";
+            if(extraCountdownTimer){
+                clearInterval(extraCountdownTimer);
+                extraCountdownTimer=null;
+            }
+
+            byId("extra-manual-check-button").style.display="none";
+            byId("extra-order-status").textContent="កំពុងផ្ទៀងផ្ទាត់...";
+            byId("extra-countdown").textContent="ផុតកំណត់";
+            byId("extra-payment-note").textContent=
+                "QR បានផុតកំណត់។ ប្រព័ន្ធកំពុងផ្ទៀងផ្ទាត់ការទូទាត់ចុងក្រោយតែមួយលើក...";
+            return false;
+        }
+
+        return true;
+    };
+
+    if(tick()){
+        extraCountdownTimer=setInterval(tick,1000);
+    }
+}
+
+async function extraVerify(manual=false){
+    if(!extraPurchaseId || extraChecking || extraPaid){ return null; }
+
+    const expiryMs=extraExpiry ? new Date(extraExpiry).getTime() : NaN;
+    if(!Number.isFinite(expiryMs)) return null;
+    if(manual){
+        if(Date.now()>=expiryMs || extraManualCheckAttempted) return null;
+        extraManualCheckAttempted=true;
+        const savedManual=extraGetPending();
+        if(savedManual?.purchaseId===extraPurchaseId){savedManual.manualCheckAttempted=true;extraSavePending(savedManual);}
+        const btn=byId("extra-manual-check-button");
+        if(btn){btn.disabled=true;btn.style.display="none";}
+    }else if(Date.now()<expiryMs){
+        return null;
+    }
+
+    extraChecking=true;
+
+    try{
+        const {data,error}=await supabaseClient.functions.invoke(
+            "snv-extra-verify",
+            {body:{purchase_id:extraPurchaseId,manual_check:manual}}
+        );
+
+        // This verification uses Bakong; refresh the visible quota immediately.
+        window.dispatchEvent(new Event("snv:bakong-quota-changed"));
+
+        if(error) throw error;
+
+        const saved=extraGetPending();
+
+        if(data?.success && data?.paid===true && data?.payment_status==="paid"){
+            extraPaid=true;
+            byId("extra-manual-check-button").style.display="none";
+            extraStopTimers();
+
+            byId("extra-order-status").textContent="PAID ✓";
+            byId("extra-order-status").className="extra-paid";
+            byId("extra-qr-area").style.display="none";
+            byId("extra-countdown").textContent="បានទូទាត់រួច";
+            byId("extra-payment-note").textContent=
+                "ការទូទាត់ត្រូវបានផ្ទៀងផ្ទាត់ជោគជ័យ។";
+            byId("extra-done-button").style.display="block";
+
+            if(saved){
+                saved.status="paid";
+                saved.lastVerifyResult=true;
+                saved.lastVerifyAt=Date.now();
+                extraSavePending(saved);
+            }
+
+            extraMsg("ការទូទាត់ជោគជ័យ!","success");
+            return data;
+        }
+
+        if(manual && data?.success===true && data?.paid===false){
+            byId("extra-order-status").textContent="awaiting_payment";
+            byId("extra-payment-note").textContent="មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
+            return data;
+        }
+
+        if(manual && data?.error){
+            byId("extra-payment-note").textContent="មិនអាចពិនិត្យការទូទាត់បានទេ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត។ សូមរង់ចាំការផ្ទៀងផ្ទាត់ចុងក្រោយនៅពេលផុតកំណត់។";
+            return data;
+        }
+
+        if(data?.payment_status==="expired"){
+            if(saved){
+                saved.status="expired";
+                saved.lastVerifyResult=false;
+                saved.lastVerifyAt=Date.now();
+                extraSavePending(saved);
+            }
+
+            byId("extra-order-status").textContent="EXPIRED";
+            byId("extra-qr-area").style.display="none";
+            byId("extra-countdown").textContent="ផុតកំណត់";
+            byId("extra-payment-note").textContent=
+                "មិនមានការទូទាត់ដែលបានបញ្ជាក់មុនពេល QR ផុតកំណត់ទេ។";
+            return data;
+        }
+
+        if(data?.verification_already_used){
+            byId("extra-order-status").textContent="ផុតកំណត់";
+            byId("extra-qr-area").style.display="none";
+            byId("extra-countdown").textContent="ផុតកំណត់";
+            byId("extra-payment-note").textContent=
+                "ការផ្ទៀងផ្ទាត់ចុងក្រោយត្រូវបានប្រើរួចហើយ។ ប្រព័ន្ធមិនហៅ Bakong ម្តងទៀតទេ។ ប្រសិនបើអ្នកបានបង់ប្រាក់ សូមទាក់ទងអ្នកគ្រប់គ្រង។";
+            return data;
+        }
+
+        if(data?.error==="BAKONG_QUOTA_EXHAUSTED"){
+            byId("extra-order-status").textContent="QR ផុតកំណត់";
+            byId("extra-qr-area").style.display="none";
+            byId("extra-countdown").textContent="ផុតកំណត់";
+            byId("extra-payment-note").textContent=
+                "កូតា Bakong អស់។ ការផ្ទៀងផ្ទាត់មិនទាន់បានប្រើទេ។ សូមកុំបង្កើត QR ថ្មីរហូតដល់កូតាអាចប្រើបាន។";
+            return data;
+        }
+
+        byId("extra-order-status").textContent="មិនអាចបញ្ជាក់បាន";
+        byId("extra-qr-area").style.display="none";
+        byId("extra-countdown").textContent="ផុតកំណត់";
+        byId("extra-payment-note").textContent=
+            "មិនអាចបញ្ជាក់លទ្ធផលការទូទាត់បានទេ។ ការហៅ Bakong ម្តងទៀតនឹងមិនត្រូវបានធ្វើឡើយ។ សូមទាក់ទងអ្នកគ្រប់គ្រង។";
+        return data||null;
+
+    }catch(e){
+        console.warn("Extra payment verification:",e);
+        if(manual){
+            byId("extra-payment-note").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
+        }else{
+            byId("extra-order-status").textContent="ត្រូវការជំនួយ";
+            byId("extra-qr-area").style.display="none";
+            byId("extra-countdown").textContent="ផុតកំណត់";
+            byId("extra-payment-note").textContent="ការផ្ទៀងផ្ទាត់ចុងក្រោយមិនអាចបញ្ចប់បាន។ ប្រព័ន្ធនឹងមិនហៅ Bakong ម្តងទៀតដោយស្វ័យប្រវត្តិទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រង។";
+        }
+        return null;
+
+    }finally{
+        extraChecking=false;
+    }
+}
+
+async function extraManualCheck(){
+    if(extraManualCheckAttempted || !extraPurchaseId || extraChecking || extraPaid) return;
+    const btn=byId("extra-manual-check-button");
+    if(btn){btn.disabled=true;btn.style.display="none";}
+    await extraVerify(true);
+}
+
+function extraScheduleVerify(){
+    if(!extraPurchaseId || extraPaid || !extraExpiry){
+        return;
+    }
+
+    const expiryMs=new Date(extraExpiry).getTime();
+    if(!Number.isFinite(expiryMs)) return;
+
+    // កំណត់ពេលហៅ Function ត្រឹមពេល QR ផុតកំណត់ (មិនមែនមុន ៦០ វិនាទីទេ)។
+    const delay=Math.max(0,expiryMs-Date.now());
+
+    extraVerifyTimer=setTimeout(async function(){
+        extraVerifyTimer=null;
+        if(!extraPurchaseId || extraPaid) return;
+
+        const pending=extraGetPending();
+        if(pending?.purchaseId===extraPurchaseId &&
+           pending.verificationAttempted!==true){
+            // កត់សញ្ញាមុនហៅ Server ដើម្បីការពារការហៅស្ទួនពី Browser ដូចគ្នា។
+            pending.verificationAttempted=true;
+            extraSavePending(pending);
+        }
+
+        // Backend ជាអ្នកធានាថា Bakong ត្រូវបានហៅតែមួយលើកប៉ុណ្ណោះ។
+        // បើ Refresh ក្រោយបានផ្ទៀងផ្ទាត់រួច ការហៅនេះគ្រាន់តែអានស្ថានភាព មិនហៅ Bakong ឡើងវិញទេ។
+        await extraVerify();
+    },delay);
+}
+
+function extraStartVerify(id,expiry){
+    extraStopTimers();
+
+    extraPurchaseId = id;
+    extraExpiry = expiry;
+    extraPaid = false;
+    const pending=extraGetPending();
+    extraManualCheckAttempted=!!(pending && pending.purchaseId===id && pending.manualCheckAttempted===true);
+    const manualBtn=byId("extra-manual-check-button");
+    if(manualBtn){manualBtn.disabled=extraManualCheckAttempted;manualBtn.style.display=extraManualCheckAttempted?"none":"block";}
+
+    byId("extra-done-button").style.display = "none";
+
+    extraStartCountdown();
+    extraScheduleVerify();
+}
+
+async function extraCreatePayment(){
+    if(extraCreating || !Array.isArray(extraSelectedProducts) ||
+       extraSelectedProducts.length<1 || extraSelectedProducts.length>10){
+        extraMsg("សូមជ្រើសរើសចន្លោះពី ១ ដល់ ១០ កញ្ចប់។");
+        return;
+    }
+const uid=byId("extra-game-uid").value.trim();
+const email=byId("extra-game-email").value.trim();
+const accountId=byId("extra-game-case").value.trim();
+const securityCode=byId("extra-game-reference").value.trim();
+
+if(!uid || !email || !accountId || !securityCode){
+    extraMsg("សូមបំពេញព័ត៌មានទាំង ៤ មុខឱ្យបានគ្រប់គ្រាន់៖ Game UID, Gmail, លេខសម្គាល់គណនី និងលេខកូដសុវត្ថិភាព។");
+    return;
+}
+
+if(!/^\d{8}$/.test(securityCode)){
+    extraMsg("លេខកូដសុវត្ថិភាពត្រូវមាន ៨ ខ្ទង់ជាលេខប៉ុណ្ណោះ។");
+    return;
+}
+
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
+    return;
+}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+        extraMsg("Game Email មិនត្រឹមត្រូវទេ។");
+        return;
+    }
+
+    const currencies=[...new Set(
+        extraSelectedProducts.map(p=>(p.currency||"USD").toUpperCase())
+    )];
+
+    if(currencies.length!==1){
+        extraMsg("សូមជ្រើសរើសកញ្ចប់ដែលមានរូបិយប័ណ្ណដូចគ្នា។");
+        return;
+    }
+
+    const selectedSnapshot=extraSelectedProducts.map(p=>({
+        id:p.id,
+        title:p.title,
+        price:Number(p.price),
+        currency:p.currency||"USD"
+    }));
+
+    if(selectedSnapshot.some(p=>!p.id || !Number.isFinite(p.price) || p.price<=0)){
+        extraMsg("មានកញ្ចប់មួយចំនួនមានព័ត៌មានមិនត្រឹមត្រូវ។");
+        return;
+    }
+
+    const old=extraGetPending();
+
+    if(old?.purchaseId && old.status!=="paid"){
+        const expiry=old.expiresAt
+            ?new Date(old.expiresAt).getTime()
+            :NaN;
+
+        if(!Number.isFinite(expiry)){
+            extraMsg("មិនអាចផ្ទៀងផ្ទាត់ពេលផុតកំណត់នៃការបញ្ជាទិញចាស់បានទេ។");
+            return;
+        }
+
+        if(Date.now()<expiry){
+            extraMsg("ការបញ្ជាទិញចាស់មិនទាន់ផុតកំណត់ទេ។");
+            return;
+        }
+
+        // QR ចាស់បានផុតកំណត់ហើយ៖ កុំហៅ Verify បន្ទាប់ពីផុតកំណត់។
+        // លុបតែសញ្ញា pending ក្នុង Browser ដើម្បីអាចបង្កើត QR ថ្មី។ 
+        localStorage.removeItem(EXTRA_PENDING_KEY);
+    }
+
+    extraCreating=true;
+    byId("extra-confirm-buy").disabled=true;
+    byId("extra-confirm-buy").textContent="កំពុងបង្កើត...";
+
+    try{
+        const credentials=getOrCreateCustomerCredentials();
+
+        if(credentials.isNew){
+            saveCustomerCredentials(
+                credentials.deviceSecret,
+                credentials.historyPin
+            );
+        }
+
+        const body={
+            product_ids:selectedSnapshot.map(p=>p.id),
+            game_uid:uid,
+            game_email:email,
+            game_case_id:accountId,
+game_reference_code:securityCode,
+            device_secret:credentials.deviceSecret,
+            history_pin:credentials.historyPin
+        };
+
+        const {data,error}=await supabaseClient.functions.invoke(
+            "snv-extra-create",
+            {body}
+        );
+
+        if(error){
+            let details="";
+
+            try{
+                if(error.context){
+                    details=await error.context.clone().text();
+                }
+            }catch(e){}
+
+            console.error("KHQR ERROR:",{
+                message:error.message,
+                details
+            });
+
+            throw new Error(
+                details || error.message || "មិនអាចភ្ជាប់ទៅ Server បានទេ"
+            );
+        }
+
+        if(!data?.success || !data?.purchase || !data?.payment?.qr){
+            throw new Error(data?.error || "Server មិនបានបញ្ជូនព័ត៌មាន KHQR ត្រឹមត្រូវទេ។");
+        }
+
+        const p=data.purchase;
+        const pay=data.payment;
+
+        extraPurchaseId=p.id;
+
+        const productLines=selectedSnapshot.map((item,i)=>
+            (i+1)+". "+extraDisplayTitle(item.title)+
+            " — "+item.price.toFixed(2)+" "+item.currency
+        );
+
+        byId("extra-receipt").textContent=p.receipt_code||"-";
+        byId("extra-order-product").textContent=
+            productLines.join("\n");
+
+        byId("extra-order-amount").textContent=
+            Number(p.amount).toFixed(2)+" "+(p.currency||"USD");
+
+        byId("extra-order-status").textContent=
+            p.payment_status||"awaiting_payment";
+
+        byId("extra-order-status").className="";
+        byId("extra-qrcode").innerHTML="";
+
+        new QRCode(byId("extra-qrcode"),{
+            text:pay.qr,
+            width:230,
+            height:230,
+            correctLevel:QRCode.CorrectLevel.L
+        });
+
+        byId("extra-qr-area").style.display="block";
+        byId("extra-done-button").style.display="none";
+
+        byId("extra-payment-note").textContent=
+            "សូមស្កេន KHQR ក្នុងរយៈពេល ៦០ វិនាទី។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ចុងក្រោយតែមួយលើក នៅពេល QR ផុតកំណត់។";
+
+        byId("extra-game-info").textContent=
+            "Game UID: "+uid+" | Game Email: "+email;
+
+        byId("extra-payment-box").style.display="block";
+        document.body.classList.add("extra-payment-open");
+        extraCloseBuy();
+
+        const expiry=pay.expires_at ||
+            new Date(Date.now()+Number(pay.expires_in_seconds||60)*1000).toISOString();
+
+        extraSavePending({
+            purchaseId:p.id,
+            receiptCode:p.receipt_code||"",
+            products:selectedSnapshot,
+            productName:productLines.join("\n"),
+            amount:p.amount,
+            currency:p.currency||"USD",
+            expiresAt:expiry,
+            status:"awaiting_payment",
+            verificationAttempted:false
+        });
+
+        extraStartVerify(p.id,expiry);
+        byId("extra-payment-box").scrollIntoView({behavior:"smooth"});
+
+        extraMsg("បានបង្កើត KHQR ដោយជោគជ័យ។","success");
+
+    }catch(e){
+        console.error(e);
+        extraMsg("បង្កើត KHQR មិនបាន៖ "+(e.message||""));
+    }finally{
+        extraCreating=false;
+        byId("extra-confirm-buy").disabled=false;
+        byId("extra-confirm-buy").textContent="បង្កើត KHQR";
+    }
+}
+
+
+
+function extraRestorePending(){
+    const p=extraGetPending();
+    if(!p?.purchaseId)return;
+
+    extraPurchaseId=p.purchaseId;
+    extraExpiry=p.expiresAt;
+    extraPaid=p.status==="paid";
+    extraManualCheckAttempted=p.manualCheckAttempted===true;
+    const manualBtn=byId("extra-manual-check-button");
+    if(manualBtn){manualBtn.disabled=extraManualCheckAttempted;manualBtn.style.display=(!extraPaid && p.status!=="expired" && !extraManualCheckAttempted && Date.now()<new Date(extraExpiry).getTime())?"block":"none";}
+
+    byId("extra-done-button").style.display=extraPaid?"block":"none";
+    byId("extra-payment-box").style.display="block";
+    document.body.classList.add("extra-payment-open");
+    byId("extra-receipt").textContent=p.receiptCode||"-";
+
+    let productText="-";
+
+    if(Array.isArray(p.products)&&p.products.length){
+        productText=p.products.map((item,i)=>
+            (i+1)+". "+extraDisplayTitle(item.title||item.item_title||"-")+
+            " — "+Number(item.price??item.unit_price??0).toFixed(2)+
+            " "+(item.currency||p.currency||"USD")
+        ).join("\n");
+    }else{
+        productText=p.productName||"-";
+    }
+
+
+    byId("extra-order-product").textContent=productText;
+    byId("extra-order-amount").textContent=
+        Number(p.amount||0).toFixed(2)+" "+(p.currency||"USD");
+
+    byId("extra-order-status").textContent=extraPaid?"PAID ✓":
+        (p.status==="expired"?"EXPIRED":(p.status||"awaiting_payment"));
+    byId("extra-order-status").className=extraPaid?"extra-paid":"";
+
+    byId("extra-qr-area").style.display="none";
+
+    if(extraPaid){
+        byId("extra-countdown").textContent="បានទូទាត់រួច";
+        byId("extra-payment-note").textContent=
+            "ការទូទាត់ត្រូវបានផ្ទៀងផ្ទាត់ជោគជ័យ។";
+    }else if(p.status==="expired"){
+        byId("extra-countdown").textContent="ផុតកំណត់";
+        byId("extra-payment-note").textContent=
+            "QR បានផុតកំណត់ ហើយមិនមានការទូទាត់ត្រូវបានបញ្ជាក់ទេ។";
+    }else{
+        byId("extra-payment-note").textContent=
+            "QR មិនអាចស្ដារឡើងវិញក្រោយ Refresh បានទេ។ ប្រព័ន្ធនឹងរង់ចាំដល់ពេលផុតកំណត់ រួចផ្ទៀងផ្ទាត់តែមួយលើក។";
+        extraStartVerify(p.purchaseId,p.expiresAt);
+    }
+}
+
+
+function extraClosePaidPanel(){
+if(!extraPaid){
+extraMsg("សូមរង់ចាំការផ្ទៀងផ្ទាត់ការទូទាត់ជាមុនសិន។");
+return;
+}
+extraStopTimers();
+byId("extra-payment-box").style.display="none";
+document.body.classList.remove("extra-payment-open");
+localStorage.removeItem(EXTRA_PENDING_KEY);
+extraPurchaseId=null;
+extraExpiry=null;
+extraPaid=false;
+byId("extra-done-button").style.display="none";
+byId("extra-shop-message").style.display="none";
+}
+document.addEventListener("DOMContentLoaded",()=>{
+byId("extra-close-buy").addEventListener("click",extraCloseBuy);
+byId("extra-close-image").addEventListener("click",extraCloseImage);
+byId("extra-image-modal").addEventListener("click",e=>{
+if(e.target===byId("extra-image-modal"))extraCloseImage();
+});
+document.addEventListener("keydown",e=>{
+if(e.key==="Escape")extraCloseImage();
+});
+byId("extra-buy-modal").addEventListener("click",e=>{
+if(e.target===byId("extra-buy-modal"))extraCloseBuy();
+});
+byId("extra-confirm-buy").addEventListener("click",extraCreatePayment);
+byId("extra-done-button").addEventListener("click",extraClosePaidPanel);
+});
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>  <style>  
+.extra-category {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    padding: 7px 4px;
+}
+
+.snv-event-timer {
+    display: block;
+    width: 100%;
+    font-size: 9px;
+    font-weight: bold;
+    color: #ffd45c;
+    text-align: center;
+    line-height: 1.3;
+}
+.extra-category {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+
+.snv-event-timer {
+    display: block;
+    width: 100%;
+    font-size: 10px;
+    font-weight: bold;
+    color: #ffd45c;
+    text-align: center;
+    line-height: 1.4;
+}
+.snv-event-card {
+    background: linear-gradient(135deg, #29285c, #10131e);
+    border: 1px solid #7772ff;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+    text-align: center;
+    color: white;
+    cursor: pointer;
+}
+
+.snv-event-card h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+}
+
+.snv-event-timer {
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffd45c;
+}
+.extra-category {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 9px !important;
+    padding: 5px 3px;
+    white-space: nowrap;
+}
+
+.snv-event-timer {
+    display: block;
+    font-size: 8px !important;
+    white-space: nowrap;
+    line-height: 1.2;
+    font-weight: normal;
+    color: #ffd45c;
+}
 *{box-sizing:border-box}
+html{min-height:100%;background:#10131e}
+body{margin:0;padding:12px;background:transparent;color:#fff;font-family:Arial,sans-serif;position:relative;isolation:isolate;min-height:100vh}
+/* Keep the repository-root background image fixed behind the page content. */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-color:#10131e;background-image:linear-gradient(rgba(5,10,22,.48),rgba(5,10,22,.62)),url("./volleyball-bg.png");background-position:center center;background-repeat:no-repeat;background-size:cover}
 
-body{
-  margin:0;
-  min-height:100vh;
-  padding:28px 16px 22px;
-  color:#fff;
-  font-family:Arial,sans-serif;
-  background:
-    radial-gradient(circle at 50% 0%,rgba(91,57,180,.28),transparent 42%),
-    #090914;
+.container{max-width:650px;margin:auto}  
+header{text-align:left;padding:48px 0 0;background:transparent;border:0;border-radius:0;margin-bottom:18px;position:relative;box-shadow:none}  
+button{width:100%;border:0;border-radius:8px;padding:10px 7px;background:#6558e8;color:#fff;font-size:13px;font-weight:bold;cursor:pointer}  
+button:disabled{opacity:.55;cursor:not-allowed}  
+.snv-header-controls{display:flex;align-items:center;gap:10px;min-height:42px;margin:0 0 10px;position:relative;z-index:3}
+.snv-menu-toggle,.history-open{width:40px;height:40px;flex:0 0 40px;padding:0;border-radius:9px;background:#303950;border:1px solid #59647d;color:#fff;font-size:24px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.28)}
+.history-open{display:none}
+.snv-header-logo{display:block;width:42px;height:42px;flex:0 0 42px;object-fit:contain;border-radius:8px}  
+/* SNV welcome / hero section above the main banner */
+.snv-welcome {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin: 0 0 14px;
+    padding: 17px 16px 15px;
+    border: 1px solid rgba(119,114,255,.42);
+    border-radius: 15px;
+    background: linear-gradient(125deg, #252957 0%, #191e35 58%, #121827 100%);
+    box-shadow: 0 8px 22px rgba(0,0,0,.22);
+}
+.snv-welcome::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 145px;
+    height: 145px;
+    top: -75px;
+    right: -35px;
+    border-radius: 50%;
+    background: rgba(101,88,232,.20);
+    filter: blur(2px);
+}
+.snv-welcome-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    color: #b9b5ff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+}
+.snv-welcome-kicker::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; background: #62e6a5;
+    box-shadow: 0 0 9px rgba(98,230,165,.8);
+}
+.snv-welcome h1 {
+    margin: 0 0 7px;
+    color: #fff;
+    font-size: clamp(19px, 5vw, 24px);
+    line-height: 1.45;
+    font-weight: 800;
+}
+.snv-welcome p {
+    margin: 0;
+    max-width: 480px;
+    color: #c2c9dc;
+    font-size: 12px;
+    line-height: 1.7;
+}
+.snv-welcome-tags {
+    display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px;
+}
+.snv-welcome-tags span {
+    padding: 5px 9px;
+    border: 1px solid rgba(174,183,201,.18);
+    border-radius: 999px;
+    background: rgba(255,255,255,.055);
+    color: #e0e5f3;
+    font-size: 10px;
+    line-height: 1.3;
+}
+@media (max-width: 380px) {
+    .snv-welcome { padding: 14px 12px; }
+    .snv-welcome h1 { font-size: 18px; }
 }
 
-.page{width:min(100%,980px);margin:0 auto}
+.section-title{font-size:18px;margin:18px 0 12px}  
+.packages-panel{background:#1b2030;border:1px solid #6558e8;border-radius:14px;padding:8px;overflow:hidden}  
+.products-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}  
+.product-card{min-width:0;padding:7px;background:#22283b;border:1px solid #454d68;border-radius:10px;overflow:hidden;cursor:pointer}  
+.product-card:active{background:#303750}  
+.product-image-frame{width:100%;aspect-ratio:16/9;height:auto;background:#101827;border-radius:7px;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:5px;border:1px solid #454d68}  
+.product-auto-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
 
-.brand{
-  display:flex;
+.product-image-frame {
+    position: relative;
+    overflow: hidden;
+}
+
+.product-image-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -30%;
+    width: 12%;
+    height: 100%;
+    background: linear-gradient(
+        110deg,
+        transparent,
+        rgba(255,255,255,0.18),
+        transparent
+    );
+    transform: skewX(-20deg);
+    animation: snvLightSweep 3s infinite;
+    pointer-events: none;
+    z-index: 5;
+    
+}
+
+@keyframes snvLightSweep {
+    0% { left: -30%; }
+    100% { left: 130%; }
+}
+.extra-image-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: 7px;
+}
+
+.extra-card-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.extra-image-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -30%;
+    width: 12%;
+    height: 100%;
+    background: linear-gradient(
+        110deg,
+        transparent,
+        rgba(255,255,255,0.25),
+        transparent
+    );
+    transform: skewX(-20deg);
+    animation: snvLightSweep 3s infinite;
+    pointer-events: none;
+}
+.product-no-image{color:#8993ae;font-size:12px;text-align:center;padding:8px}  
+.product-title{font-size:13px;font-weight:bold;margin-bottom:4px;text-align:center;overflow-wrap:anywhere}  
+.product-details{color:#aeb7ce;font-size:11px;min-height:0;margin-bottom:5px;text-align:center;overflow-wrap:anywhere}  
+.product-price{color:#62e6a5;font-size:15px;font-weight:bold;margin-bottom:5px;text-align:center}  
+.product-hint{display:none}  
+.card-buy-button{width:100%;border:0;border-radius:7px;padding:8px 5px;background:linear-gradient(135deg,#6558e8,#4938bd);color:#fff;font-size:12px;font-weight:bold;cursor:pointer;margin-top:4px}
+.product-sold-badge{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:7px;background:#512b32;border:1px solid #d96a78;color:#ffd7dc;text-align:center;font-size:12px;font-weight:bold}
+.card-buy-button:disabled,.buy-button:disabled{background:#4b5263!important;color:#c5cad5!important;cursor:not-allowed;opacity:1}  
+.empty-message{grid-column:1/-1;padding:15px;color:#aeb7ce;text-align:center}    
+.message{display:none;padding:12px;border-radius:10px;margin:14px 0;line-height:1.6;overflow-wrap:anywhere}  
+.error{display:block;background:#46252d;border:1px solid #a64b5b;color:#ffd7dc}  
+.success{display:block;background:#173d32;border:1px solid #3d9c78;color:#d2ffeb}  
+.modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.82);padding:14px;overflow-y:auto;align-items:center;justify-content:center}  
+.modal.show{display:flex}  
+.modal-content{width:100%;max-width:520px;max-height:94vh;overflow-y:auto;background:#1b2030;border:1px solid #6558e8;border-radius:16px;padding:15px}
+/* FREE media opens as a clean, edge-to-edge phone screen */
+#prank-media-modal{
+    position:fixed;
+    inset:0;
+    z-index:2000;
+    display:none;
+    width:100vw;
+    height:100vh;
+    height:100dvh;
+    padding:0;
+    margin:0;
+    overflow:hidden;
+    align-items:stretch;
+    justify-content:stretch;
+    background:#000;
+}
+#prank-media-modal.show{display:flex}
+#prank-media-modal .prank-fullscreen-content{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    max-width:none;
+    max-height:none;
+    margin:0;
+    padding:0;
+    overflow:hidden;
+    border:0;
+    border-radius:0;
+    background:#000;
+    box-shadow:none;
+}
+#prank-media-content{
+    width:100%;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#000;
+}
+#prank-media-content img,
+#prank-media-content video{
+    display:block;
+    width:100%;
+    height:100%;
+    max-width:none;
+    max-height:none;
+    object-fit:cover;
+    border:0;
+    border-radius:0;
+    background:#000;
+}
+#prank-media-status{display:none!important}  
+.modal-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}  
+.modal-header h3{margin:0;color:#aeb7ff;font-size:18px}  
+.close-modal{width:38px;height:38px;padding:0;background:#303950;font-size:22px;flex:0 0 38px}  
+.modal-image-frame{width:100%;aspect-ratio:16/9;background:#101827;border:1px solid #454d68;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}  
+.modal-image{width:100%;height:100%;object-fit:contain;display:none}  
+.modal-placeholder{color:#8993ae;font-size:13px;text-align:center;padding:15px}  
+.image-navigation{display:flex;align-items:center;gap:12px;margin-top:10px}  
+.image-navigation button{width:48px;flex:0 0 48px;background:#303950;font-size:18px}  
+.image-counter{flex:1;text-align:center;color:#bfc6df;font-size:13px}  
+.modal-title{font-size:18px;font-weight:bold;margin:15px 0 7px;overflow-wrap:anywhere}  
+.modal-details{color:#bfc6df;font-size:13px;line-height:1.6;overflow-wrap:anywhere}  
+.modal-price{color:#62e6a5;font-size:21px;font-weight:bold;margin:13px 0}  
+.buy-button{padding:13px;font-size:15px}  
+.modal-note{text-align:center;color:#8993ae;font-size:11px;margin-top:9px}  
+.history-panel{background:#22283b;border:1px solid #454d68;border-radius:10px;padding:12px;margin:12px 0}  
+.history-label{color:#aeb7ce;font-size:12px;margin-bottom:7px}  
+.history-pin{color:#62e6a5;font-size:20px;font-weight:bold;letter-spacing:3px;overflow-wrap:anywhere}  
+.history-note{color:#bfc6df;font-size:12px;line-height:1.6;margin:8px 0}  
+.history-input{width:100%;padding:12px;background:#10131e;color:#fff;border:1px solid #454d68;border-radius:8px;font-size:15px;margin:7px 0}  
+.history-item{background:#101827;border:1px solid #454d68;border-radius:9px;padding:11px;margin:9px 0;overflow-wrap:anywhere}  
+.history-item-title{color:#aeb7ff;font-weight:bold;margin-bottom:7px}  
+.history-item-line{color:#c5cce0;font-size:12px;margin:5px 0}  
+.history-item-status{color:#62e6a5;font-weight:bold}  
+.history-item button{margin-top:8px}  
+.notice{background:#282b3d;border:1px solid #515a78;color:#d5dcf5;border-radius:10px;padding:12px;margin-top:18px;font-size:13px;line-height:1.6}  
+.order-box{display:none;background:#1b2030;border:1px solid #6558e8;border-radius:13px;padding:15px;margin-top:18px;overflow-wrap:anywhere}  
+.order-box h3{margin-top:0;color:#9eabff;text-align:center}  
+.order-line{margin:10px 0;font-size:14px}  
+.order-value{color:#62e6a5;font-weight:bold}  
+.qr-area{background:#fff;border-radius:12px;padding:12px;width:fit-content;max-width:100%;margin:16px auto;text-align:center}  
+#qrcode{display:flex;justify-content:center;align-items:center;width:250px;max-width:100%;min-height:220px;margin:auto}  
+#qrcode img,#qrcode canvas{max-width:100%;height:auto}  
+.qr-label{color:#222;font-weight:bold;font-size:13px;margin-top:10px}  
+.countdown{text-align:center;color:#ffcf70;font-size:19px;font-weight:bold;margin:14px 0}  
+.payment-note{color:#bfc6df;font-size:13px;line-height:1.7;text-align:center}  
+.delivery-box{display:none;background:#173d32;border:1px solid #3d9c78;border-radius:12px;padding:15px;margin-top:18px;overflow-wrap:anywhere}  
+.delivery-box h3{color:#62e6a5;text-align:center;margin-top:0}  
+.delivery-line{background:#101f1b;padding:11px;border-radius:8px;margin:9px 0;font-size:14px}  
+.delivery-label{color:#aeb7ce;display:block;margin-bottom:5px}  
+.delivery-value{color:#62e6a5;font-weight:bold;overflow-wrap:anywhere;user-select:text}  
+.copy-button{background:#303950;margin-top:8px;padding:7px;font-size:12px}  
+footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}  
+@media(orientation:landscape) and (max-height:500px){  
+ body{padding:7px}  
+ .container{max-width:850px}  
+ .products-grid{grid-template-columns:repeat(3,minmax(0,1fr))}  
+ header{padding:12px 8px}  
+ header h1{font-size:19px}  
+ .modal-image-frame{max-height:220px}  
+}  
+@media(max-width:350px){  
+ body{padding:7px}  
+ .product-card{padding:6px}  
+ .product-title{font-size:12px}  
+ .product-price{font-size:14px}  
+}  
+/* Separate Game Package Shop */  
+#extra-shop-entry{margin-top:10px;background:linear-gradient(135deg,#ef8b2c,#c85b16)}  
+#extra-shop-view{display:block;margin-top:18px;background:#1b2030;border:1px solid #d87929;border-radius:14px;padding:10px}  
+.extra-layout{display:grid;grid-template-columns:112px minmax(0,1fr);gap:9px;align-items:start}  
+.extra-categories{display:flex;flex-direction:column;gap:7px;position:sticky;top:8px}  
+.extra-category{background:#293044;border:1px solid #48516a;color:#dce3f5;padding:10px 5px;font-size:11px;line-height:1.35}  
+.extra-category.active{background:#a84e18;border-color:#ff9a43;color:#fff}  
+.extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}  
+.extra-card{min-width:0;background:#22283b;border:1px solid #454d68;border-radius:10px;padding:6px}  
+.extra-card img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#101827;border-radius:7px}  
+.extra-image-content{max-width:560px}  
+.extra-image-preview{display:block;width:100%;max-height:75vh;object-fit:contain;border-radius:10px;background:#101827}  
+.extra-card-title{text-align:center;font-size:12px;font-weight:bold;margin:6px 0;overflow-wrap:anywhere}  
+.extra-card-price{text-align:center;color:#ffb35c;font-weight:bold;margin:2px 0 4px;line-height:1.2}  
+.extra-buy{background:linear-gradient(135deg,#ef8b2c,#c85b16);padding:9px 4px}    
+.extra-selection-summary{
+ display:none;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ background:#20243b;
+ border:1px solid #d87929;
+ border-radius:13px;
+ padding:12px;
+ box-shadow:0 -5px 22px rgba(0,0,0,.35);
+ z-index:999;
+}
+.extra-selection-summary.is-visible{
+ display:flex;
+}
+.extra-selection-details{min-width:0;flex:1}
+.extra-selection-total{color:#62e6a5;font-size:17px;font-weight:800;margin-bottom:5px}
+.extra-selection-products{color:#e1e6f5;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#extra-selection-next{flex:0 0 auto;min-width:92px}
+@media(max-width:700px){
+ .extra-selection-summary{
+  position:fixed !important;
+  left:12px;
+  right:12px;
+  bottom:calc(12px + env(safe-area-inset-bottom));
+  width:auto;
+  max-width:none;
+  min-height:64px;
+  box-sizing:border-box;
+  /* Keep hidden until at least one package is selected.
+     .is-visible controls display:flex for both mobile and desktop. */
+  flex-direction:row;
+  flex-wrap:nowrap;
   align-items:center;
-  justify-content:center;
-  gap:11px;
-  margin:8px auto 9px;
-}
-
-.brand img{
-  width:42px;
-  height:42px;
-  object-fit:cover;
-  border-radius:11px;
-  border:1px solid rgba(255,255,255,.25);
-  background:#17172b;
-}
-
-.brand h1{
-  margin:0;
-  font-size:clamp(23px,5vw,34px);
-  font-weight:900;
-  letter-spacing:1.5px;
-}
-
-.subtitle{
-  margin:0 0 28px;
-  color:#aaa6c5;
-  text-align:center;
-  font-size:12px;
-  letter-spacing:3px;
-}
-
-.games{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:18px;
-}
-
-.game-card{
+  justify-content:space-between;
+  gap:24px;
+ }
+ .extra-selection-details{
+  flex:1 1 auto;
   min-width:0;
-  overflow:hidden;
-  border:1px solid rgba(170,145,255,.23);
-  border-radius:19px;
-  background:linear-gradient(155deg,#19172c,#10101d 75%);
-  box-shadow:0 12px 30px rgba(0,0,0,.28);
-}
-
-.game-image{
-  display:block;
-  width:100%;
-  height:clamp(145px,27vw,260px);
-  object-fit:cover;
-  background:#1a1930;
-}
-
-.game-content{padding:16px}
-
-.game-name{
-  margin:0 0 9px;
-  font-size:clamp(15px,2.7vw,22px);
-  font-weight:900;
-  letter-spacing:.5px;
-}
-
-.available{
-  display:inline-block;
-  margin-bottom:13px;
-  padding:5px 9px;
-  border-radius:20px;
-  color:#9fffc4;
-  background:rgba(30,190,100,.13);
-  font-size:10px;
-  font-weight:bold;
-  letter-spacing:1px;
-}
-
-.enter{
-  display:block;
-  width:100%;
-  padding:12px 8px;
-  border:0;
-  border-radius:10px;
-  color:#fff;
-  background:linear-gradient(100deg,#7548ee,#a044ef);
-  text-align:center;
-  text-decoration:none;
-  font-size:12px;
-  font-weight:900;
-  letter-spacing:.5px;
-  cursor:pointer;
-}
-
-.enter:active{transform:scale(.98)}
-
-footer{
-  margin-top:28px;
-  color:#77738f;
-  text-align:center;
-  font-size:11px;
-}
-
-@media(max-width:480px){
-  body{padding:22px 10px 18px}
-  .games{gap:10px}
-  .game-content{padding:10px}
-  .game-image{height:145px}
-  .game-name{font-size:14px}
-  .enter{padding:10px 5px;font-size:10px}
-  .subtitle{margin-bottom:20px;font-size:10px}
-}
-
-/* ROBUX TERMS */
-.terms-overlay{
-  display:none;
-  position:fixed;
-  inset:0;
-  z-index:9999;
-  padding:16px;
-  align-items:center;
-  justify-content:center;
-  background:rgba(0,0,0,.84);
-}
-
-.terms-modal{
-  width:min(100%,470px);
-  max-height:90vh;
-  overflow:auto;
-  padding:22px;
-  border:1px solid #7950b8;
-  border-radius:17px;
-  background:#17172b;
-  box-shadow:0 18px 55px rgba(0,0,0,.55);
-}
-
-.terms-modal h2{
-  margin:0 0 10px;
-  color:#d1a8ff;
-  font-size:20px;
-}
-
-.terms-modal p{
-  color:#c9c4d8;
-  font-size:13px;
-  line-height:1.6;
-}
-
-.terms-modal ul{
-  padding-left:22px;
-  color:#fff;
-  font-size:14px;
-  line-height:1.9;
-}
-
-.terms-warning{
-  margin:14px 0;
-  padding:12px;
-  border-radius:10px;
-  color:#ffd98b;
-  background:#382b16;
-  font-size:13px;
-  line-height:1.65;
-}
-
-.terms-actions{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:10px;
-  margin-top:16px;
-}
-
-.terms-actions button{margin:0;min-height:44px}
-.terms-cancel{background:#343451}
-.terms-accept{background:linear-gradient(90deg,#8148ff,#bd65ff)}
-
-/* SMALL FOX WALLET STICKER */
-.fox-sticker{
-  position:fixed;
-  top:10px;
-  right:10px;
-  z-index:9000;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  padding:6px 9px;
-  border:1px solid rgba(173,135,255,.5);
-  border-radius:30px;
-  background:#21183a;
-  box-shadow:0 3px 12px rgba(0,0,0,.4);
-  font-size:11px;
-  font-weight:bold;
+  text-align:left;
+ }
+ .extra-selection-total{
+  margin:0;
   white-space:nowrap;
+  writing-mode:horizontal-tb;
+ }
+ .extra-selection-products{display:none}
+ #extra-selection-next{
+  display:block;
+  flex:0 0 auto;
+  width:auto;
+  min-width:88px;
+  white-space:nowrap;
+  writing-mode:horizontal-tb;
+ }
+ body.extra-has-selection{padding-bottom:100px}
 }
 
-.fox-sticker .fox-icon{font-size:13px}
-.fox-sticker .fox-money{color:#70ffb0;font-size:12px}
-.fox-sticker.low .fox-money{color:#ff7777}
-</style>
-</head>
+/* Keep the floating Telegram button clear of the selected-package bar. */
+@media(max-width:700px){
+ #snv-telegram-float{
+  bottom:calc(20px + env(safe-area-inset-bottom));
+  transition:bottom .22s ease;
+ }
+ body.extra-has-selection #snv-telegram-float{
+  bottom:calc(104px + env(safe-area-inset-bottom));
+ }
+ .extra-selection-summary{
+  gap:clamp(22px, 8vw, 48px);
+  padding:12px 16px;
+ }
+ #extra-selection-next{
+  min-width:96px;
+  padding:11px 18px;
+  border-radius:10px;
+  box-shadow:0 3px 10px rgba(0,0,0,.22);
+ }
+}
 
+.extra-back{background:#303950;margin-bottom:9px}  
+.extra-field{width:100%;padding:12px;margin:6px 0 10px;background:#10131e;color:#fff;border:1px solid #515a78;border-radius:8px;font-size:14px}  
+.extra-field-label{display:block;color:#c5cce0;font-size:12px;margin-top:7px}  
+#extra-payment-box{display:none;background:#1b2030;border:1px solid #d87929;border-radius:13px;padding:14px;margin-top:14px;overflow-wrap:anywhere}  
+#extra-qrcode{background:#fff;border-radius:10px;padding:10px;width:fit-content;max-width:100%;margin:12px auto}  
+#extra-qrcode img,#extra-qrcode canvas{max-width:100%;height:auto}  
+.extra-paid{color:#62e6a5;font-weight:bold}  
+.extra-done-button{  
+ display:none;  
+ margin-top:16px;  
+ padding:13px;  
+ font-size:15px;  
+ background:linear-gradient(135deg,#16a36a,#087747);  
+ color:white;  
+ border:1px solid #42d69a;  
+ border-radius:9px;  
+}  
+@media(max-width:350px){  
+ .extra-layout{grid-template-columns:94px minmax(0,1fr)}  
+ .extra-category{font-size:10px}  
+}  
+/* OLD PACKAGE LIST - ORANGE THEME */  
+.packages-panel {  
+    background: #1b2030;  
+    border: 1px solid #d87929;  
+}  
+  
+.product-card {  
+    background: #22283b;  
+    border: 1px solid #454d68;  
+    border-radius: 10px;  
+}  
+  
+.product-card:active {  
+    background: #303750;  
+}  
+  
+.product-image-frame {
+    position: relative;
+    overflow: hidden;
+    background: #101827;
+    border: 1px solid #454d68;
+}
+  
+.product-price {  
+    color: #ffb35c;  
+}  
+  
+.card-buy-button {  
+    background: linear-gradient(135deg, #ef8b2c, #c85b16);  
+    color: #fff;  
+    border-radius: 7px;  
+}  
+  
+.order-box {  
+    border: 1px solid #d87929;  
+}  
+  
+.modal-content {  
+    border-color: #d87929;  
+}  
+  
+.modal-header h3 {  
+    color: #ffb35c;  
+}  
+
+/* Customer correction popup */
+.correction-modal-content{max-width:560px;max-height:88vh;overflow-y:auto}
+.correction-order-image{display:block;width:112px;height:112px;object-fit:contain;background:#101827;border:1px solid #454d68;border-radius:10px;margin:8px auto}
+.correction-order-summary{background:#101827;border:1px solid #454d68;border-radius:9px;padding:10px;margin:10px 0;color:#dce3f5;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.correction-fields{display:grid;grid-template-columns:1fr;gap:9px;margin:12px 0}
+.correction-field-row{background:#101827;border:1px solid #454d68;border-radius:9px;padding:10px}
+.correction-field-row.requested{border:2px solid #ff4545;background:#321c25}
+.correction-field-label{display:block;color:#c5cce0;font-size:12px;margin-bottom:6px}
+.correction-field-row.requested .correction-field-label{color:#ff7777;font-weight:bold}
+.correction-field-value{color:#e7ecfa;font-size:14px;overflow-wrap:anywhere}
+.correction-input{width:100%;padding:11px;background:#10131e;color:#fff;border:2px solid #ff4545;border-radius:8px;font-size:14px;box-sizing:border-box}
+.correction-hint{color:#ff9999;font-size:11px;margin-top:5px}
+.correction-message{font-size:13px;line-height:1.5;margin:9px 0;white-space:pre-wrap}
+.correction-submit{background:linear-gradient(135deg,#16a36a,#087747);margin-top:8px;padding:13px;font-size:15px}
+.correction-close{background:#303950}
+.completion-modal-content{max-width:480px;text-align:center}
+.completion-order-image{display:block;width:100%;max-width:260px;max-height:220px;object-fit:contain;background:#101827;border:1px solid #454d68;border-radius:12px;margin:12px auto}
+.completion-message{background:rgba(40,190,120,.12);border:1px solid rgba(98,230,165,.5);border-radius:10px;padding:13px;color:#62e6a5;font-size:14px;line-height:1.7;white-space:pre-wrap;margin:14px 0}
+.completion-close{background:linear-gradient(135deg,#16a36a,#087747);width:100%;padding:12px;font-size:15px}
+.completion-order-title{font-weight:bold;color:#e7ecfa;font-size:16px;margin:8px 0}
+.completion-order-receipt{font-size:12px;color:#aeb7c9}
+
+
+#snv-telegram-float {
+    position: fixed;
+    right: 15px;
+    bottom: 20px;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+#snv-telegram-menu {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    overflow: visible;
+}
+
+#snv-telegram-menu.show {
+    display: flex;
+}
+
+#snv-telegram-menu a {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    display: block;
+    border-radius: 50%;
+    overflow: visible;
+}
+
+#snv-telegram-menu a::after {
+    content: attr(data-label);
+    position: absolute;
+    right: 45px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #222;
+    color: white;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 100001;
+}
+
+#snv-telegram-menu a img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+}
+
+#snv-telegram-main {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    overflow: hidden;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#snv-telegram-main img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+
+/* SNV paid purchase counter */
+#snv-paid-counter {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 99998;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 1px solid #7772ff;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #29285c, #10131e);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: bold;
+    box-shadow: 0 3px 12px rgba(0,0,0,.35);
+    pointer-events: none;
+    user-select: none;
+}
+#snv-paid-counter-number {
+    color: #62e6a5;
+    font-variant-numeric: tabular-nums;
+}
+
+#snv-bakong-quota-number {
+    color: #ffd479;
+    font-variant-numeric: tabular-nums;
+}
+#snv-maintenance-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    min-height: 100vh;
+    padding: 18px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #123d78;
+    background: radial-gradient(circle at 50% 0%, #dcecff 0%, #eef6ff 48%, #c9e1ff 100%);
+    font-family: inherit;
+    overflow-y: auto;
+}
+#snv-maintenance-screen .snv-maintenance-card {
+    width: min(100%, 540px);
+    max-height: calc(100vh - 36px);
+    overflow-y: auto;
+    padding: 22px 22px 20px;
+    border: 1px solid #c5dcff;
+    border-radius: 26px;
+    background: linear-gradient(180deg, #ffffff, #f5f9ff);
+    box-shadow: 0 18px 55px rgba(32,91,160,.18);
+}
+#snv-maintenance-screen .snv-maintenance-sleeper {
+    display: block;
+    width: min(100%, 390px);
+    height: 176px;
+    object-fit: cover;
+    object-position: center 42%;
+    margin: -2px auto 12px;
+    border-radius: 20px;
+}
+#snv-maintenance-screen .snv-maintenance-icon {
+    display: none;
+}
+#snv-maintenance-screen h1 {
+    margin: 0 0 12px;
+    color: #1254a2;
+    font-size: clamp(23px, 5vw, 32px);
+}
+#snv-maintenance-screen p {
+    color: #294d79;
+    line-height: 1.8;
+    margin: 8px 0;
+}
+#snv-maintenance-screen .snv-maintenance-small {
+    color: #315987;
+    font-size: 14px;
+    margin-top: 18px;
+    padding: 14px 12px;
+    border-radius: 18px;
+    background: #e7f1ff;
+}
+#snv-maintenance-screen #snv-maintenance-countdown {
+    color: #0d4c9b !important;
+    font-size: clamp(30px, 8vw, 42px) !important;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+@media (max-width: 480px) {
+    #snv-maintenance-screen { padding: 10px; }
+    #snv-maintenance-screen .snv-maintenance-card { padding: 16px 14px; }
+    #snv-maintenance-screen .snv-maintenance-sleeper { height: 150px; }
+}
+
+/* SNV EVENT BANNER */
+.snv-event-banner {
+    width: 100%;
+    margin: 0 auto;
+    overflow: hidden;
+    position: relative;
+    border-radius: 12px;
+    background: transparent;
+    line-height: 0;
+}
+
+.snv-banner-track {
+    display: flex;
+    width: 100%;
+    transition: transform 0.45s ease;
+    touch-action: pan-y;
+}
+
+.snv-banner-slide {
+    min-width: 100%;
+    position: relative;
+    /* Match the 16:9 banner artwork so the full image remains visible. */
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #000;
+}
+
+/* Light sweep matching the product-card image effect. */
+.snv-banner-slide::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -30%;
+    width: 12%;
+    height: 100%;
+    background: linear-gradient(110deg, transparent, rgba(255,255,255,0.22), transparent);
+    transform: skewX(-20deg);
+    animation: snvLightSweep 3s infinite;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.snv-banner-slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.snv-banner-buy {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #f5b51b;
+    color: #171717;
+    font-weight: bold;
+    cursor: pointer;
+}
+/* SNV glassmorphism package cards: visual-only styling */
+.packages-panel,
+#extra-shop-view {
+    background: rgba(8, 14, 27, .48);
+    border: 1px solid rgba(190, 215, 255, .22);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255,255,255,.10);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+.product-card,
+.extra-card {
+    position: relative;
+    background: rgba(17, 27, 45, .48);
+    border: 1px solid rgba(205, 225, 255, .28);
+    border-radius: 12px;
+    box-shadow: 0 7px 18px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.14);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+    transition: background .18s ease, border-color .18s ease;
+}
+.product-card:active,
+.extra-card:active {
+    background: rgba(30, 48, 75, .62);
+    border-color: rgba(255, 211, 78, .55);
+}
+.product-image-frame,
+.extra-image-frame,
+.extra-card img {
+    border: 1px solid rgba(205, 225, 255, .25);
+    background: rgba(5, 10, 20, .38);
+}
+.product-title,
+.extra-card-title {
+    color: #f5f7ff;
+    text-shadow: 0 1px 5px rgba(0,0,0,.65);
+}
+.product-details { text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.product-price,
+.extra-card-price {
+    text-shadow: 0 1px 5px rgba(0,0,0,.55);
+}
+@media (hover:hover) {
+    .product-card:hover,
+    .extra-card:hover {
+        background: rgba(28, 43, 67, .62);
+        border-color: rgba(255, 211, 78, .48);
+    }
+}
+
+/* SNV: Make all website panels 100% transparent */
+.snv-welcome,
+.snv-event-card,
+.snv-banner-slide,
+.packages-panel,
+.product-card,
+.product-card:active,
+.product-card:hover,
+.modal-content,
+.history-panel,
+.history-item,
+.notice,
+.order-box,
+.delivery-box,
+.delivery-line,
+#extra-shop-view,
+.extra-card,
+.extra-card:active,
+.extra-card:hover,
+#extra-payment-box,
+.correction-order-summary,
+.correction-field-row,
+.correction-field-row.requested,
+.completion-message,
+#snv-paid-counter,
+.extra-selection-summary,
+.message,
+.error,
+.success {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+}
+
+
+/* Hide the floating selected-total bar while the KHQR payment panel is open. */
+body.extra-payment-open #extra-selection-summary{
+    display:none !important;
+}
+body.extra-payment-open{
+    padding-bottom:7px !important;
+}
+
+/* Align Extra package purchase buttons across cards in the same grid row. */
+#extra-products-grid {
+    align-items: stretch;
+}
+#extra-products-grid .extra-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+#extra-products-grid .extra-image-frame {
+    flex: 0 0 auto;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+}
+#extra-products-grid .extra-image-frame .extra-card-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: contain;
+}
+#extra-products-grid .extra-card-price {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.4em;
+    margin: 2px 0 6px;
+    line-height: 1.2;
+}
+#extra-products-grid .extra-buy {
+    flex: 0 0 auto;
+    min-height: 42px;
+    margin-top: auto;
+}
+
+</style> 
+
+
+ </head>  
 <body>
-
-<main class="page">
-
-<header>
-  <div class="brand">
-    <img src="./logo.jpg" alt="SNV Logo">
-    <h1>SNV GAME STORE</h1>
-  </div>
-  <p class="subtitle">GAMING TOP-UP CENTER</p>
-</header>
-
-<section class="games" aria-label="Available games">
-
-  <article class="game-card">
-    <img class="game-image"
-         src="./the-spike.jpg"
-         alt="The Spike Volleyball"
-         onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=900&q=85';">
-
-    <div class="game-content">
-      <h2 class="game-name">THE SPIKE</h2>
-      <span class="available">AVAILABLE</span>
-      <a class="enter" href="./the-spike.html">ENTER THE SPIKE</a>
-    </div>
-  </article>
-
-  <article class="game-card">
-    <img class="game-image"
-         src="./robux.jpg"
-         alt="Robux Gaming"
-         onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?auto=format&fit=crop&w=900&q=85';">
-
-    <div class="game-content">
-      <h2 class="game-name">ROBUX STORE</h2>
-      <span class="available">AVAILABLE</span>
-      <button class="enter" type="button" onclick="openRobuxTerms()">ENTER ROBUX STORE</button>
-    </div>
-  </article>
-
-</section>
-
-<div class="terms-overlay" id="robuxTermsOverlay"
-     role="dialog" aria-modal="true"
-     aria-labelledby="robuxTermsTitle">
-
-  <div class="terms-modal">
-    <h2 id="robuxTermsTitle">⚠️ ROBUX ACCOUNT REQUIREMENTS</h2>
-
-    <p>សូមអានលក្ខខណ្ឌខាងក្រោមមុនពេលចូលទៅកាន់ ROBUX STORE៖</p>
-
-    <ul>
-      <li>អាយុគណនីត្រូវកំណត់ 16+។</li>
-      <li>មិនទទួល Child Accounts។</li>
-      <li>មិនមាន Parental Controls ឬ Restrictions។</li>
-      <li>គណនីត្រូវអាចទទួល Robux បាន។</li>
-      <li>ត្រូវផ្តល់ Roblox Username ត្រឹមត្រូវ។</li>
-    </ul>
-
-    <div class="terms-warning">
-      ⚠️ សូមពិនិត្យលក្ខខណ្ឌខាងលើមុនពេលបញ្ជាទិញ ដើម្បីជៀសវាងបញ្ហាក្នុងការដឹកជញ្ជូន Robux។
-    </div>
-
-    <div class="terms-actions">
-      <button type="button" class="terms-cancel enter" onclick="closeRobuxTerms()">ត្រឡប់ក្រោយ</button>
-      <button type="button" class="terms-accept enter" onclick="acceptRobuxTerms()">យល់ព្រម និងបន្ត</button>
-    </div>
+<div id="snv-maintenance-screen" role="status" aria-live="polite">
+  <div class="snv-maintenance-card">
+    <img class="snv-maintenance-sleeper" src="snv-sleeping-mascot.png" alt="តួអង្គ SNV កំពុងដេកលក់ មានសញ្ញា Zzz">
+    <div class="snv-maintenance-icon">🛠️</div>
+    <h1>គេហទំព័រកំពុងថែទាំ</h1>
+    <p>ប្រព័ន្ធទូទាត់ប្រាក់កំពុងផ្អាកបណ្ដោះអាសន្ន។</p>
+    <p>សូមអភ័យទោសចំពោះការរអាក់រអួល។ យើងកំពុងដោះស្រាយបញ្ហាប្រព័ន្ធ។ សូមព្យាយាមម្ដងទៀតនៅពេលក្រោយ។</p>
+    <p id="snv-maintenance-retry" class="snv-maintenance-small">
+      រំពឹងថានឹងបើកវិញក្នុងរយៈពេល៖
+      <strong id="snv-maintenance-countdown" style="display:block;font-size:30px;line-height:1.5;color:#ffd479;font-variant-numeric:tabular-nums;">--:--:--</strong>
+      <span id="snv-maintenance-reopen-time"></span>
+    </p>
   </div>
 </div>
+<main class="container">  
+<header>  
+<div class="snv-header-controls">
+  <button type="button" class="snv-menu-toggle" id="snv-menu-toggle" title="ម៉ឺនុយ">☰</button>
+  <button type="button" class="history-open" id="open-history" title="ប្រវត្តិការទិញ">⟳</button>
+  <img class="snv-header-logo" src="./logo.jpg" alt="Game logo">
+</div>
+<div class="snv-welcome" aria-label="សេចក្តីស្វាគមន៍ SNV Game Top-up">
+  <div class="snv-welcome-kicker">SNV GAME TOP-UP</div>
+  <h1>ស្វាគមន៍មកកាន់ SNV TOP-UP</h1>
+  <p>ជ្រើសរើសកញ្ចប់ហ្គេមដែលអ្នកចង់បាន ហើយធ្វើការបញ្ជាទិញបានយ៉ាងងាយស្រួល។</p>
+  <div class="snv-welcome-tags">
+    <span>🎮 កញ្ចប់ហ្គេម</span>
+    <span>⚡ ជ្រើសរើសងាយស្រួល</span>
+    <span>💬 មានជំនួយតាម Telegram</span>
+  </div>
+</div>
+<!-- MAIN BANNER: នៅក្រោមសញ្ញាម៉ឺនុយ និង Logo -->
+<section id="snv-event-banner" class="snv-event-banner" style="display:none;">
+  <div class="snv-banner-track" id="snv-banner-track"></div>
+</section>
+</header>
+  <div class="modal" id="extra-image-modal">  
+ <div class="modal-content extra-image-content">  
+  <div class="modal-header">  
+   <h3 id="extra-image-preview-title">រូបភាព</h3>  
+   <button type="button" class="close-modal" id="extra-close-image">×</button>  
+  </div>  
+  <img id="extra-image-preview" class="extra-image-preview" alt="រូបភាពកញ្ចប់">  
+ </div>  
+</div>  <div class="modal" id="extra-buy-modal">  
+ <div class="modal-content">  
+  <div class="modal-header">  
+   <h3>ព័ត៌មានសម្រាប់ Top-up</h3>  
+   <button type="button" class="close-modal" id="extra-close-buy">×</button>  
+  </div>  
+  <div id="extra-selected-name" class="modal-title"></div>  
+  <div id="extra-selected-price" class="modal-price"></div>  
+  <label class="extra-field-label" for="extra-game-uid">Game UID *</label>  
+  <input class="extra-field" id="extra-game-uid" autocomplete="off" placeholder="បញ្ចូល Game UID">  
+  <label class="extra-field-label" for="extra-game-email">Gmail *</label>  
+  <input class="extra-field" id="extra-game-email" type="email" autocomplete="email" placeholder="បញ្ចូល Gmail">  
+  <label class="extra-field-label" for="extra-game-case">លេខសម្គាល់គណនី</label>  
+  <input class="extra-field" id="extra-game-case" autocomplete="off" placeholder="ពាក្យសម្ងាត់">  
+  <label class="extra-field-label" for="extra-game-reference">លេខកូដ 8 ខ្ទង់</label>  
+  <input class="extra-field" id="extra-game-reference" autocomplete="off" placeholder="បញ្ចូលលេខកូដ 8 ខ្ទង់">  
+  <button type="button" class="extra-buy" id="extra-confirm-buy">បង្កើត KHQR</button>  
+  <p class="modal-note">មិនត្រូវបញ្ចូល Password ឬ OTP ទេ។</p>  
+ </div>  
 
-<footer>© 2026 SNV GAME STORE. ALL RIGHTS RESERVED.</footer>
+    </label>
+  
+</select>
+</div>
+<div id="message" class="message"></div>  
+<section class="packages-panel">  
+ <div id="products-grid" class="products-grid">  
+  <p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>  
+ </div>  
+</section>  
+<button type="button" class="refresh-button" id="refresh-button">ផ្ទុកកញ្ចប់ឡើងវិញ</button>  <section id="extra-shop-view">  
 
-</main>
 
-<!-- FOX WALLET STICKER -->
-<div class="fox-sticker" id="foxSticker">
-  <span class="fox-icon">🦊</span>
-  <span>WALLET</span>
-  <span class="fox-money" id="foxBalance">$--</span>
+    </div>
+</div>
+
+
+ <div class="extra-layout">  
+  <nav class="extra-categories" id="extra-categories" aria-label="Package categories"></nav>  
+  <div>  
+   <div class="extra-grid" id="extra-products-grid">  
+    <p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>  
+   </div>
+   <div id="extra-selection-summary" class="extra-selection-summary" aria-live="polite">
+    <div class="extra-selection-details">
+     <div id="extra-selection-total" class="extra-selection-total"></div>
+     <div id="extra-selection-products" class="extra-selection-products"></div>
+    </div>
+    <button type="button" id="extra-selection-next" class="extra-buy" onclick="if(extraSelectedProducts.length)extraOpenBuy(extraSelectedProducts)">ទិញ</button>
+   </div>
+  </div>  
+ </div>  
+ <div id="extra-shop-message" class="message"></div>  
+ <section id="extra-payment-box">  
+ <div style="display:flex;justify-content:flex-end;">
+  <button
+    type="button"
+    onclick="extraClosePayment()"
+    style="background:#e74c3c;color:white;border:0;border-radius:8px;padding:8px 14px;font-size:18px;">
+    ✕
+  </button>
+</div>
+  <div class="order-line">Receipt: <span id="extra-receipt" class="order-value"></span></div>  
+  <div class="order-line"><span id="extra-order-product"></span></div>  
+  <div class="order-line">Amount: <span id="extra-order-amount" class="order-value"></span></div>  
+  <div class="order-line">Status: <span id="extra-order-status" class="order-value">awaiting_payment</span></div>  
+  <div id="extra-qr-area">  
+   <div id="extra-qrcode"></div>  
+   <div class="qr-label">SCAN TO PAY - KHQR</div>  
+  </div>  
+  <div class="countdown">ពេលវេលា៖ <span id="extra-countdown">02:30</span></div>  
+  <p class="payment-note" id="extra-payment-note">សូមស្កេន KHQR ដើម្បីទូទាត់។</p>
+  <button type="button" id="extra-manual-check-button" onclick="extraManualCheck()" style="display:none;width:100%;padding:12px;margin:8px 0;background:#2563eb;color:white;border:0;border-radius:9px;font-weight:bold;">បញ្ជាក់បង់ប្រាក់</button>  
+  <div id="extra-game-info" class="history-note"></div>  
+  <button type="button" id="extra-done-button" class="extra-done-button">រួចរាល់</button>  
+ </section>  
+</section>
+<div class="modal" id="prank-media-modal" aria-label="FREE media">
+ <div class="prank-fullscreen-content">
+  <div id="prank-media-content"></div>
+  <p id="prank-media-status" aria-live="polite"></p>
+ </div>
+</div>
+<div class="modal" id="product-modal">  
+ <div class="modal-content">  
+  <div class="modal-header">  
+   <h3>ព័ត៌មានកញ្ចប់</h3>  
+   <button type="button" class="close-modal" id="close-modal">×</button>  
+  </div>  
+  <div class="modal-image-frame">  
+   <img id="modal-image" class="modal-image" alt="Package image">  
+   <div id="modal-placeholder" class="modal-placeholder">មិនមានរូបភាព</div>  
+  </div>  
+  <div class="image-navigation">  
+   <button type="button" id="previous-image">‹</button>  
+   <div class="image-counter" id="image-counter">0/0</div>  
+   <button type="button" id="next-image">›</button>  
+  </div>  
+  <div id="modal-title" class="modal-title"></div>  
+  <div id="modal-details" class="modal-details"></div>  
+  <div id="modal-price" class="modal-price"></div>  
+  <button type="button" class="buy-button" id="modal-buy-button">បញ្ជាទិញ</button>  
+  <div class="modal-note">ចុចប៊ូតុងមុន ឬបន្ទាប់ ដើម្បីមើលរូបភាពផ្សេងទៀត</div>  
+ </div>  
+</div>  <div class="modal" id="correction-modal">
+ <div class="modal-content correction-modal-content">
+  <div class="modal-header">
+   <h3>សំណើកែព័ត៌មានការបញ្ជាទិញ</h3>
+   <button type="button" class="close-modal correction-close" id="correction-close">×</button>
+  </div>
+  <p class="history-note" style="text-align:center">Admin ស្នើឱ្យអ្នកពិនិត្យ និងកែតែព័ត៌មានដែលមានស៊ុមពណ៌ក្រហម។</p>
+  <div id="correction-order-summary" class="correction-order-summary"></div>
+  <div id="correction-fields" class="correction-fields"></div>
+  <div id="correction-message" class="correction-message"></div>
+  <button type="button" id="correction-submit" class="correction-submit">បញ្ជូនព័ត៌មានកែតម្រូវ</button>
+ </div>
+</div>
+<div class="modal" id="completion-modal">
+ <div class="modal-content completion-modal-content">
+  <div class="modal-header">
+   <h3>កញ្ចប់របស់អ្នករួចរាល់ហើយ!</h3>
+   <button type="button" class="close-modal" id="completion-close-x">×</button>
+  </div>
+  <img id="completion-order-image" class="completion-order-image" alt="រូបភាពកញ្ចប់ដែលបានទិញ">
+  <div id="completion-order-title" class="completion-order-title"></div>
+  <div id="completion-order-receipt" class="completion-order-receipt"></div>
+  <div id="completion-message" class="completion-message"></div>
+  <button type="button" id="completion-close" class="completion-close">យល់ព្រម</button>
+ </div>
+</div>
+<div class="modal" id="history-modal">  
+ <div class="modal-content">  
+  <div class="modal-header">  
+   <h3>ប្រវត្តិការទិញ និងការស្ដារ</h3>  
+   <button type="button" class="close-modal" id="close-history">×</button>  
+  </div>  
+  <div class="history-panel">  
+   <div class="history-label">Recovery PIN របស់អ្នក</div>  
+   <div id="saved-pin" class="history-pin">មិនទាន់មាន</div>  
+   <button type="button" class="copy-button" id="copy-pin">ចម្លង Recovery PIN</button>  
+   <p class="history-note">សូមរក្សាទុក PIN នេះនៅកន្លែងមានសុវត្ថិភាព។ ប្រសិនបើអ្នកប្ដូរទូរសព្ទ ឬលុបទិន្នន័យ Browser អ្នកអាចប្រើ PIN ដើម្បីស្ដារប្រវត្តិការទិញ។</p>  
+  </div>  
+  <button type="button" id="load-history">ផ្ទុកប្រវត្តិការទិញ</button>  
+  <div id="history-message" class="history-note"></div>  
+  <div id="history-list"></div>  
+  <div class="history-panel">  
+   <h3 style="color:#aeb7ff;margin-top:0">ស្ដារគណនីលើឧបករណ៍ថ្មី</h3>  
+   <p class="history-note">បញ្ចូល Recovery PIN ដែលអ្នកបានរក្សាទុក ដើម្បីភ្ជាប់ប្រវត្តិការទិញទៅឧបករណ៍នេះ។</p>  
+   <input type="text" id="recovery-pin-input" class="history-input" inputmode="numeric" maxlength="12" placeholder="បញ្ចូល Recovery PIN">  
+   <button type="button" id="recover-history">ស្ដារប្រវត្តិការទិញ</button>  
+  </div>  
+ </div>  
+</div>  <section id="order-box" class="order-box">  
+
+<button
+    type="button"
+    onclick="closeOrderPanel()"
+    style="width:100%;padding:12px;margin:8px 0;background:#dc3545;color:white;border:0;border-radius:8px;font-size:15px;font-weight:bold;">
+    ✕ បិទផ្ទាំង
+</button>
+
+ <h3>ការទូទាត់ KHQR</h3>  
+ <div class="order-line">លេខបញ្ជាទិញ៖ <span id="receipt-code" class="order-value"></span></div>  
+ <div class="order-line">កញ្ចប់៖ <span id="order-product"></span></div>  
+ <div class="order-line">តម្លៃ៖ <span id="order-amount" class="order-value"></span></div>  
+ <div class="order-line">ស្ថានភាព៖ <span id="order-status" class="order-value">awaiting_payment</span></div>  
+ <div class="qr-area" id="qr-area">  
+  <div id="qrcode"></div>  
+  <div class="qr-label">SCAN TO PAY - KHQR</div>  
+ </div>  
+ <div class="countdown">ម៉ោងបង្ហាញ៖ <span id="countdown">01:30</span></div>  
+ <p class="payment-note" id="payment-instruction">សូមបើកកម្មវិធីធនាគារដែលគាំទ្រ KHQR ហើយស្កេន QR ខាងលើ។</p>  
+</section>  <section id="delivery-box" class="delivery-box">  
+ <h3>ការទូទាត់ជោគជ័យ ✓</h3>  
+ <p style="text-align:center;color:#d2ffeb">ព័ត៌មានកញ្ចប់របស់អ្នក</p>  
+ <div class="delivery-line">  
+  <span class="delivery-label">Gmail</span>  
+  <span id="delivery-gmail" class="delivery-value"></span>  
+  <button class="copy-button" onclick="copyDelivery('delivery-gmail')">ចម្លង Gmail</button>  
+ </div>  
+ <div class="delivery-line">  
+  <span class="delivery-label">Password</span>  
+  <span id="delivery-password" class="delivery-value"></span>  
+  <button class="copy-button" onclick="copyDelivery('delivery-password')">ចម្លង Password</button>  
+ </div>  
+ <div class="delivery-line">  
+  <span class="delivery-label">លេខកូដ 8 ខ្ទង់</span>  
+  <span id="delivery-code" class="delivery-value"></span>  
+  <button class="copy-button" onclick="copyDelivery('delivery-code')">ចម្លងលេខកូដ</button>  
+ </div>  
+ <p id="delivery-message" style="text-align:center;color:#d2ffeb;font-size:13px"></p>  
+ <button type="button" id="received-package-button" style="margin-top:15px;background:linear-gradient(135deg,#6558e8,#4938bd);padding:13px;font-size:15px">ទទួលបានកញ្ចប់</button>  
+</section>  <div class="notice">  
+ <strong>ចំណាំ៖</strong>  
+ ការបង្កើត KHQR មិនមានន័យថាការទូទាត់បានជោគជ័យទេ។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ជាមួយអ្នកផ្តល់សេវាទូទាត់ដែលអ្នកបានជ្រើសរើស មុនបង្ហាញព័ត៌មានកញ្ចប់។  
+</div>  
+<footer>SNV Game Top-up</footer>  
+</main>  <script>  
+const SUPABASE_URL="https://ckqfewtvpirmxcanmyiu.supabase.co";  
+const SUPABASE_KEY="sb_publishable_IIlUeTGAGTgv1FoAoruWKQ_vRgxMCth";  
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+// Load and rotate the Main Banner images from Supabase, with safe retries.
+(function initSNVMainBanner(){
+    const section = document.getElementById("snv-event-banner");
+    const track = document.getElementById("snv-banner-track");
+    if (!section || !track) return;
+
+    let currentIndex = 0;
+    let rotateTimer = null;
+    let retryTimer = null;
+    let loading = false;
+    let imageRetryCount = 0;
+    let lastSuccessfulLoadAt = 0;
+
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    async function load(force = false){
+        if (loading) return;
+        if (!force && Date.now() - lastSuccessfulLoadAt < 15000) return;
+        loading = true;
+        let banners = [];
+        try{
+            let result = null;
+            // Retry temporary network/API failures instead of hiding the banner immediately.
+            for(let attempt = 0; attempt < 3; attempt++){
+                try{
+                    result = await supabaseClient
+                        .from("snv_event_banners")
+                        .select("image_url,sort_order")
+                        .eq("event_code","MAIN_BANNER")
+                        .eq("is_active",true)
+                        .order("sort_order",{ascending:true});
+                    if(!result.error) break;
+                    throw result.error;
+                }catch(requestError){
+                    if(attempt === 2) throw requestError;
+                    await wait(1000 * (attempt + 1));
+                }
+            }
+
+            banners = (result?.data || []).filter(item =>
+                item && typeof item.image_url === "string" &&
+                /^https?:\/\//i.test(item.image_url.trim())
+            );
+            if(!banners.length){
+                section.style.display = "none";
+                return;
+            }
+
+            track.innerHTML = "";
+            banners.forEach((item,index)=>{
+                const slide = document.createElement("div");
+                slide.className = "snv-banner-slide";
+                const img = document.createElement("img");
+                img.src = item.image_url.trim();
+                img.alt = "SNV Main Banner " + (index + 1);
+                img.loading = index === 0 ? "eager" : "lazy";
+                img.onerror = () => {
+                    // If the first banner image fails temporarily, try loading the list again.
+                    if(index === 0 && imageRetryCount < 2){
+                        imageRetryCount++;
+                        clearTimeout(retryTimer);
+                        retryTimer = setTimeout(load, 2500);
+                    }
+                };
+                img.onload = () => { if(index === 0) imageRetryCount = 0; };
+                slide.appendChild(img);
+                track.appendChild(slide);
+            });
+
+            lastSuccessfulLoadAt = Date.now();
+            currentIndex = 0;
+            track.style.transition = "transform 0.45s ease";
+            track.style.transform = "translateX(0%)";
+            section.style.display = "block";
+
+            if(rotateTimer) clearInterval(rotateTimer);
+            if(banners.length > 1){
+                const firstSlideClone = track.children[0].cloneNode(true);
+                firstSlideClone.querySelector("img").alt = "SNV Main Banner 1";
+                track.appendChild(firstSlideClone);
+
+                track.ontransitionend = (event)=>{
+                    if(event.propertyName !== "transform" || currentIndex !== banners.length) return;
+                    track.style.transition = "none";
+                    currentIndex = 0;
+                    track.style.transform = "translateX(0%)";
+                    track.offsetHeight;
+                    track.style.transition = "transform 0.45s ease";
+                };
+
+                rotateTimer = setInterval(()=>{
+                    currentIndex += 1;
+                    track.style.transform = "translateX(-" + (currentIndex * 100) + "%)";
+                }, 4000);
+            }
+        }catch(error){
+            console.warn("SNV Main Banner load:",error);
+            // Keep the banner area available for a later retry; retry automatically.
+            if(!track.children.length) section.style.display = "none";
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(load, 8000);
+        }finally{
+            loading = false;
+        }
+    }
+
+    window.addEventListener("online", () => load(true));
+    window.addEventListener("pageshow", () => load(true));
+    window.addEventListener("focus", () => load(true));
+    document.addEventListener("visibilitychange",()=>{
+        if(document.visibilityState === "visible") load(true);
+    });
+    load(true);
+})();
+
+// Load FREE media list before the user taps, so video playback can start
+// directly inside the tap action with sound when the browser permits it.
+let prankMediaItemsCache = null;
+async function preloadPrankMediaItems(){
+    try{
+        const {data,error} = await supabaseClient
+            .from("snv_prank_media")
+            .select("id,file_name,storage_path,media_type,mime_type")
+            .eq("is_active",true);
+        if(error) throw error;
+        prankMediaItemsCache = (data || []).filter(item =>
+            item && typeof item.storage_path === "string" && item.storage_path.trim()
+        );
+    }catch(error){
+        console.warn("FREE media preload:", error);
+        prankMediaItemsCache = null;
+    }
+}
+preloadPrankMediaItems();
+
+const MAX_IMAGES=5;  
+const DEVICE_SECRET_KEY="snv_device_secret_v1",HISTORY_PIN_KEY="snv_history_pin_v1",PENDING_PURCHASE_KEY="snv_pending_purchase_v1";  
+  
+let countdownInterval=null,verifyTimeout=null;  
+let currentPurchaseId=null,serverExpiresAt=null,isCheckingPayment=false,paymentFinished=false,isCreatingPayment=false;
+let verificationAttempted=false;
+let manualCheckAttempted=false;  
+let selectedProduct=null,selectedImages=[],selectedImageIndex=0,slideshowTimers=[];  
+  
+function showMessage(text,type){  
+ const b=byId("message");  
+ b.textContent=text;  
+ b.className="message "+type;  
+ b.style.display="block";  
+}  
+function clearMessage(){  
+ const b=byId("message");  
+ b.textContent="";  
+ b.className="message";  
+ b.style.display="none";  
+}  
+function showHistoryMessage(text){byId("history-message").textContent=text}  
+function randomHex(bytes){  
+ const d=new Uint8Array(bytes);  
+ crypto.getRandomValues(d);  
+ return Array.from(d).map(v=>v.toString(16).padStart(2,"0")).join("");  
+}  
+function generateRecoveryPin(){  
+ const d=new Uint32Array(1);  
+ crypto.getRandomValues(d);  
+ return String(d[0]%100000000).padStart(8,"0");  
+}  
+function getCustomerCredentials(){  
+ return{  
+  deviceSecret:localStorage.getItem(DEVICE_SECRET_KEY)||"",  
+  historyPin:localStorage.getItem(HISTORY_PIN_KEY)||""  
+ };  
+}  
+function saveCustomerCredentials(s,p){  
+ localStorage.setItem(DEVICE_SECRET_KEY,s);  
+ localStorage.setItem(HISTORY_PIN_KEY,p);  
+}  
+function getOrCreateCustomerCredentials(){  
+ const s=getCustomerCredentials();  
+ const hs=/^[a-f0-9]{64}$/i.test(s.deviceSecret);  
+ const hp=/^\d{8,12}$/.test(s.historyPin);  
+ if(hs&&hp)return{deviceSecret:s.deviceSecret,historyPin:s.historyPin,isNew:false};  
+ if(s.deviceSecret||s.historyPin)throw new Error("ទិន្នន័យស្ដារគណនីមិនពេញលេញ។ សូមប្រើ Recovery PIN ដើម្បីស្ដារ។");  
+ return{deviceSecret:randomHex(32),historyPin:generateRecoveryPin(),isNew:true};  
+}  
+function savePendingPurchase(p){localStorage.setItem(PENDING_PURCHASE_KEY,JSON.stringify(p))}  
+function getPendingPurchase(){
+    try{
+        const r = localStorage.getItem(PENDING_PURCHASE_KEY);
+        return r ? JSON.parse(r) : null;
+    }catch(e){
+        console.warn(e);
+        return null;
+    }
+}
+
+function getImageUrl(path){
+    if(!path || typeof path !== "string") return "";
+
+    path = path.trim();
+    if(!path) return "";
+
+    if(path.startsWith("https://") || path.startsWith("http://")){
+        return path;
+    }
+
+    const clean = path
+        .replace(/^\/+/, "")
+        .replace(/^package-images\//, "");
+
+    return SUPABASE_URL +
+        "/storage/v1/object/public/package-images/" +
+        clean.split("/").map(encodeURIComponent).join("/");
+}
+
+function getProductImages(p){
+    let a = [];
+
+    if(Array.isArray(p.image_urls)){
+        a = p.image_urls.slice();
+    }else if(typeof p.image_urls === "string"){
+        try{
+            const x = JSON.parse(p.image_urls);
+            if(Array.isArray(x)) a = x;
+        }catch(e){
+            console.warn(e);
+        }
+    }
+
+    a = a.map(x =>
+        typeof x === "string"
+            ? x
+            : (x && typeof x === "object"
+                ? (x.image_url || x.url || x.path || "")
+                : "")
+    );
+
+    return Array.from(
+        new Set(
+            (p.image_url ? [p.image_url] : [])
+                .concat(a)
+                .map(getImageUrl)
+                .filter(Boolean)
+        )
+    ).slice(0, MAX_IMAGES);
+}
+
+function stopAllSlideshows(){
+    slideshowTimers.forEach(clearInterval);
+    slideshowTimers = [];
+}
+
+function createPackageSlideshow(p, frame){
+    const images = getProductImages(p);
+    const img = document.createElement("img");
+    const ph = document.createElement("div");
+
+    img.className = "product-auto-image";
+    img.style.position = "relative";
+img.style.zIndex = "1";
+    
+    img.alt = p.title || "Package image";
+
+    ph.className = "product-no-image";
+    ph.textContent = "មិនមានរូបភាព";
+
+    frame.append(img, ph);
+
+    if(!images.length){
+        img.style.display = "none";
+        return;
+    }
+
+    let i = 0;
+
+    function show(){
+        img.style.display = "block";
+        ph.style.display = "none";
+        img.src = images[i];
+        i = (i + 1) % images.length;
+    }
+
+    img.onerror = () => {
+        img.style.display = "none";
+        ph.textContent = "មិនអាចបង្ហាញរូបភាពបានទេ";
+        ph.style.display = "block";
+    };
+
+    img.onload = () => {
+        img.style.display = "block";
+        ph.style.display = "none";
+    };
+
+    show();
+
+    if(images.length > 1){
+        slideshowTimers.push(setInterval(show, 3000));
+    }
+}
+
+function isCatalogProductSoldOut(p){
+    if(!p) return false;
+    return String(p.is_sold).toLowerCase() === "true" ||
+           String(p.available).toLowerCase() === "false";
+}
+
+function isFreePackage(p){
+    const n = Number(p && p.price);
+    return Number.isFinite(n) && n === 0;
+}
+
+function closePrankMedia(){
+    const modal = byId("prank-media-modal");
+    const content = byId("prank-media-content");
+    if(content){
+        const video = content.querySelector("video");
+        if(video){
+            try { video.pause(); } catch(e) {}
+            video.removeAttribute("src");
+            video.load();
+        }
+        content.innerHTML = "";
+    }
+    if(modal) modal.classList.remove("show");
+    if(!document.querySelector(".modal.show")){
+        document.body.style.overflow = "";
+    }
+}
+
+function getFreeStatsVisitorId(){
+    const key = "snv_free_stats_visitor_v1";
+    let id = localStorage.getItem(key);
+    if(!id){
+        if(window.crypto && typeof crypto.randomUUID === "function"){
+            id = crypto.randomUUID();
+        }else{
+            id = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+                const r = Math.random() * 16 | 0;
+                return (c === "x" ? r : (r & 3 | 8)).toString(16);
+            });
+        }
+        localStorage.setItem(key, id);
+    }
+    return id;
+}
+
+async function recordFreeClick(){
+    try{
+        const visitor_id = getFreeStatsVisitorId();
+        const {error} = await supabaseClient.functions.invoke(
+            "snv-free-stats",
+            {body:{visitor_id}}
+        );
+        if(error) console.warn("FREE click statistic was not saved:", error);
+    }catch(error){
+        console.warn("FREE click statistic was not saved:", error);
+    }
+}
+
+async function openRandomPrankMedia(){
+    closeProductModal();
+    recordFreeClick();
+
+    const modal = byId("prank-media-modal");
+    const content = byId("prank-media-content");
+    const status = byId("prank-media-status");
+
+    content.innerHTML = "";
+    if(status) status.textContent = "";
+    modal.classList.add("show");
+    document.body.style.overflow = "hidden";
+
+    try{
+        // Use the list loaded before the tap whenever possible. This avoids
+        // an await between the user's tap and video.play().
+        let items = prankMediaItemsCache;
+        if(!Array.isArray(items)){
+            const {data,error} = await supabaseClient
+                .from("snv_prank_media")
+                .select("id,file_name,storage_path,media_type,mime_type")
+                .eq("is_active",true);
+            if(error) throw error;
+            items = (data || []).filter(item =>
+                item && typeof item.storage_path === "string" && item.storage_path.trim()
+            );
+            prankMediaItemsCache = items;
+        }
+
+        if(!items.length) return;
+
+        const item = items[Math.floor(Math.random() * items.length)];
+        const path = item.storage_path.trim()
+            .replace(/^\/+/, "")
+            .replace(/^snv-prank-media\//, "");
+        const url = SUPABASE_URL +
+            "/storage/v1/object/public/snv-prank-media/" +
+            path.split("/").map(encodeURIComponent).join("/");
+        const isVideo =
+            String(item.media_type || "").toLowerCase() === "video" ||
+            String(item.mime_type || "").toLowerCase().startsWith("video/");
+
+        if(isVideo){
+            const video = document.createElement("video");
+            video.src = url;
+            video.controls = false;
+            video.autoplay = true;
+            video.muted = false;
+            video.defaultMuted = false;
+            video.volume = 1;
+            video.loop = true;
+            video.playsInline = true;
+            video.preload = "auto";
+            video.setAttribute("playsinline", "");
+            video.setAttribute("webkit-playsinline", "");
+            video.style.cssText = "display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;background:#000;border:0;border-radius:0;";
+            video.addEventListener("error", () => {
+                if(status) status.textContent = "មិនអាចចាក់វីដេអូនេះបានទេ។";
+            });
+            content.appendChild(video);
+            // Called in the FREE button's tap event, with audio enabled.
+            const playResult = video.play();
+            if(playResult && typeof playResult.catch === "function"){
+                playResult.catch(error => {
+                    console.warn("Video autoplay with sound was blocked by browser:", error);
+                });
+            }
+        }else{
+            const img = document.createElement("img");
+            img.src = url;
+            img.alt = "";
+            img.draggable = false;
+            content.appendChild(img);
+        }
+    }catch(error){
+        console.error("FREE prank media:",error);
+    }
+}
+function openProductModal(p){
+    selectedProduct = p;
+    selectedImages = getProductImages(p);
+    selectedImageIndex = 0;
+
+    byId("modal-title").textContent = p.title || "Package";
+    byId("modal-details").textContent = p.details || "";
+
+    const n = Number(p.price);
+
+    byId("modal-price").textContent =
+        isFreePackage(p)
+            ? "FREE"
+            : Number.isFinite(n)
+                ? n.toFixed(2) + " " + (p.currency || "USD")
+                : "តម្លៃមិនត្រឹមត្រូវ";
+
+    const soldOut = isCatalogProductSoldOut(p);
+    const modalBuy = byId("modal-buy-button");
+    modalBuy.disabled = soldOut;
+    modalBuy.textContent = soldOut
+        ? "ដាច់ហើយ"
+        : isFreePackage(p) ? "មើល FREE" : "បញ្ជាទិញ";
+
+    updateModalImage();
+
+    byId("product-modal").classList.add("show");
+    document.body.style.overflow = "hidden";
+}
+
+function closeProductModal(){
+    byId("product-modal").classList.remove("show");
+
+    if(!byId("history-modal").classList.contains("show")){
+        document.body.style.overflow = "";
+    }
+}
+
+function updateModalImage(){
+    const img = byId("modal-image");
+    const ph = byId("modal-placeholder");
+    const counter = byId("image-counter");
+
+    if(!selectedImages.length){
+        img.style.display = "none";
+        img.removeAttribute("src");
+
+        ph.textContent = "មិនមានរូបភាព";
+        ph.style.display = "block";
+
+        counter.textContent = "គ្មានរូបភាព";
+
+        byId("previous-image").disabled = true;
+        byId("next-image").disabled = true;
+        return;
+    }
+
+    img.style.display = "block";
+    ph.style.display = "none";
+
+    img.onerror = () => {
+        img.style.display = "none";
+        ph.textContent = "មិនអាចបង្ហាញរូបភាពនេះបានទេ";
+        ph.style.display = "block";
+    };
+
+    img.onload = () => {
+        img.style.display = "block";
+        ph.style.display = "none";
+    };
+
+    img.src = selectedImages[selectedImageIndex];
+
+    counter.textContent =
+        (selectedImageIndex + 1) + "/" + selectedImages.length;
+
+    byId("previous-image").disabled = selectedImages.length <= 1;
+    byId("next-image").disabled = selectedImages.length <= 1;
+}
+
+function changeModalImage(d){
+    if(selectedImages.length <= 1) return;
+
+    selectedImageIndex =
+        (selectedImageIndex + d + selectedImages.length) %
+        selectedImages.length;
+
+    updateModalImage();
+}
+
+let catalogProductsLoading = false;
+let catalogProductsReloadQueued = false;
+
+async function loadProducts(){
+    if(catalogProductsLoading){
+        catalogProductsReloadQueued = true;
+        return;
+    }
+    catalogProductsLoading = true;
+    const grid = byId("products-grid");
+    const btn = byId("refresh-button");
+
+    stopAllSlideshows();
+
+    grid.innerHTML =
+        '<p class="empty-message">កំពុងផ្ទុកកញ្ចប់...</p>';
+
+    btn.disabled = true;
+    clearMessage();
+
+    try{
+        const {data, error} = await supabaseClient
+            .from("snv_catalog")
+            .select("id,title,details,price,currency,image_url,image_urls,available,is_sold,is_archived,created_at")
+            .eq("is_archived", false)
+            .order("created_at", {ascending: true});
+
+        if(error) throw error;
+
+        // បង្ហាញកញ្ចប់ដែលនៅមាន និងកញ្ចប់ដែលលក់អស់។
+        // កញ្ចប់ដែល Admin បិទដោយមិនមែនជាកញ្ចប់លក់អស់ នឹងនៅតែលាក់ដដែល។
+        const visibleProducts = (data || []).filter(p =>
+            String(p.available).toLowerCase() === "true" ||
+            String(p.is_sold).toLowerCase() === "true"
+        );
+
+        grid.innerHTML = "";
+
+        if(!visibleProducts.length){
+            grid.innerHTML =
+                '<p class="empty-message">មិនទាន់មានកញ្ចប់ដែលអាចបង្ហាញបានទេ។</p>';
+            return;
+        }
+
+        visibleProducts.forEach(p => {
+            const soldOut = isCatalogProductSoldOut(p);
+            const card = document.createElement("article");
+            card.className = "product-card";
+            card.tabIndex = 0;
+            card.setAttribute("role", "button");
+
+            const frame = document.createElement("div");
+            frame.className = "product-image-frame";
+            frame.style.position = "relative";
+frame.style.overflow = "hidden";
+
+            createPackageSlideshow(p, frame);
+
+            const title = document.createElement("div");
+            title.className = "product-title";
+            title.textContent = p.title || "Package";
+
+            const details = document.createElement("div");
+            details.className = "product-details";
+            details.textContent = p.details || "";
+
+            const price = document.createElement("div");
+            price.className = "product-price";
+
+            const n = Number(p.price);
+
+            price.textContent =
+                isFreePackage(p)
+                    ? "FREE"
+                    : Number.isFinite(n)
+                        ? n.toFixed(2) + " " + (p.currency || "USD")
+                        : "តម្លៃមិនត្រឹមត្រូវ";
+
+            const buy = document.createElement("button");
+            buy.type = "button";
+            buy.className = "card-buy-button";
+            buy.textContent = soldOut
+                ? "ដាច់ហើយ"
+                : isFreePackage(p) ? "FREE" : "បញ្ជាទិញ";
+            buy.disabled = soldOut;
+
+            if(!soldOut){
+                buy.addEventListener("click", e => {
+                    e.stopPropagation();
+                    if(isFreePackage(p)){
+                        openRandomPrankMedia();
+                    }else{
+                        createPayment(p.id, buy, p);
+                    }
+                });
+            }
+
+            const hint = document.createElement("div");
+            hint.className = "product-hint";
+            hint.textContent = soldOut
+                ? "កញ្ចប់នេះលក់អស់ហើយ"
+                : isFreePackage(p)
+                    ? "ចុច FREE ដើម្បីមើលរូបភាព ឬវីដេអូ"
+                    : "ចុចកញ្ចប់ដើម្បីមើលព័ត៌មានលម្អិត";
+
+            card.append(frame, title, details, price, buy, hint);
+
+            card.addEventListener("click", () => openProductModal(p));
+
+            card.addEventListener("keydown", e => {
+                if(e.key === "Enter" || e.key === " "){
+                    e.preventDefault();
+                    openProductModal(p);
+                }
+            });
+
+            grid.appendChild(card);
+        });
+
+    }catch(e){
+        console.error(e);
+        grid.innerHTML = "";
+        showMessage(
+            "មិនអាចផ្ទុកកញ្ចប់បានទេ។ " + (e.message || ""),
+            "error"
+        );
+    }finally{
+        btn.disabled = false;
+        catalogProductsLoading = false;
+        if(catalogProductsReloadQueued){
+            catalogProductsReloadQueued = false;
+            setTimeout(loadProducts, 200);
+        }
+    }
+}
+
+let catalogRealtimeChannel = null;
+let catalogStatusFallbackTimer = null;
+let catalogStatusRefreshTimer = null;
+function scheduleCatalogStatusRefresh(){
+    clearTimeout(catalogStatusRefreshTimer);
+    catalogStatusRefreshTimer = setTimeout(() => {
+        if(!document.hidden) loadProducts();
+    }, 300);
+}
+function startCatalogStatusSync(){
+    if(catalogRealtimeChannel) return;
+    try{
+        catalogRealtimeChannel = supabaseClient
+            .channel("snv-catalog-status-live")
+            .on("postgres_changes", {event:"*", schema:"public", table:"snv_catalog"}, scheduleCatalogStatusRefresh)
+            .subscribe((status) => {
+                if(status === "SUBSCRIBED"){
+                    if(catalogStatusFallbackTimer){
+                        clearInterval(catalogStatusFallbackTimer);
+                        catalogStatusFallbackTimer = null;
+                    }
+                }else if(!catalogStatusFallbackTimer){
+                    catalogStatusFallbackTimer = setInterval(() => {
+                        if(!document.hidden) scheduleCatalogStatusRefresh();
+                    }, 12000);
+                }
+            });
+    }catch(error){
+        console.warn("Catalog realtime unavailable:", error);
+        if(!catalogStatusFallbackTimer){
+            catalogStatusFallbackTimer = setInterval(() => {
+                if(!document.hidden) scheduleCatalogStatusRefresh();
+            }, 12000);
+        }
+    }
+    document.addEventListener("visibilitychange", () => {
+        if(!document.hidden) scheduleCatalogStatusRefresh();
+    });
+}
+
+function displayKHQR(text){
+    const el = byId("qrcode");
+    el.innerHTML = "";
+
+    if(typeof QRCode === "undefined"){
+        throw new Error("មិនអាចផ្ទុក QR Code Library បានទេ។");
+    }
+
+    if(typeof text !== "string" || !text.trim()){
+        throw new Error("KHQR មិនត្រឹមត្រូវទេ។");
+    }
+
+    new QRCode(el, {
+        text: text,
+        width: 250,
+        height: 250,
+        colorDark: "#000",
+        colorLight: "#fff",
+        correctLevel: QRCode.CorrectLevel.L
+    });
+}
+
+function displayPaymentQR(payment, provider){
+    const el = byId("qrcode");
+    el.innerHTML = "";
+
+    if(provider === "aba" && payment && payment.qr_image){
+        const img = document.createElement("img");
+        let src = String(payment.qr_image).trim();
+
+        if(!/^data:image\//i.test(src) && !/^https?:\/\//i.test(src)){
+            src = "data:image/png;base64," + src;
+        }
+
+        img.src = src;
+        img.alt = "ABA KHQR";
+        img.style.width = "250px";
+        img.style.maxWidth = "100%";
+        img.style.height = "auto";
+        img.onerror = function(){
+            el.innerHTML = "";
+            displayKHQR(payment.qr);
+        };
+        el.appendChild(img);
+        return;
+    }
+
+    displayKHQR(payment.qr);
+}
+
+function stopCountdown(){
+    if(countdownInterval){
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+    }
+}
+
+function stopVerification(){
+    if(verifyTimeout){
+        clearTimeout(verifyTimeout);
+        verifyTimeout = null;
+    }
+}
+
+function stopPaymentTimers(){
+    stopCountdown();
+    stopVerification();
+}
+
+function startCountdown(){
+    stopCountdown();
+
+    const el = byId("countdown");
+
+    function update(){
+        if(!serverExpiresAt){
+            el.textContent = "--:--";
+            return;
+        }
+
+        const t = new Date(serverExpiresAt).getTime();
+
+        if(!Number.isFinite(t)){
+            el.textContent = "--:--";
+            return;
+        }
+
+        const r = Math.max(0, Math.ceil((t - Date.now()) / 1000));
+
+        el.textContent =
+            String(Math.floor(r / 60)).padStart(2, "0") +
+            ":" +
+            String(r % 60).padStart(2, "0");
+
+        if(r <= 0){
+            stopCountdown();
+            byId("manual-check-button").style.display="none";
+            if(!paymentFinished){
+                el.textContent="ផុតកំណត់";
+                byId("payment-instruction").textContent="QR បានផុតកំណត់។ ប្រព័ន្ធកំពុងផ្ទៀងផ្ទាត់ការទូទាត់ចុងក្រោយតែមួយលើក...";
+            }
+        }
+    }
+
+    update();
+    countdownInterval = setInterval(update, 1000);
+}
+
+async function copyText(t){
+    if(!t) return false;
+
+    try{
+        await navigator.clipboard.writeText(t);
+        return true;
+    }catch(e){
+        return false;
+    }
+}
+
+async function copyDelivery(id){
+    const ok = await copyText(byId(id).textContent);
+
+    showMessage(
+        ok
+            ? "បានចម្លងព័ត៌មានរួចហើយ។"
+            : "មិនអាចចម្លងដោយស្វ័យប្រវត្តិបានទេ។ សូមជ្រើសរើសអត្ថបទដើម្បីចម្លង។",
+        ok ? "success" : "error"
+    );
+}
+
+async function loadDeliveryForPurchase(id){
+    const c = getCustomerCredentials();
+
+    if(!c.deviceSecret){
+        throw new Error("រកមិនឃើញ Device Secret នៅក្នុងឧបករណ៍នេះទេ។");
+    }
+
+    const {data, error} = await supabaseClient.functions.invoke(
+        "snv-get-purchase-delivery",
+        {
+            body: {
+                purchase_id: id,
+                device_secret: c.deviceSecret
+            }
+        }
+    );
+
+    if(error){
+        throw new Error(
+            "មិនអាចទាញព័ត៌មានកញ្ចប់បានទេ៖ " + error.message
+        );
+    }
+
+    if(!data || data.success !== true ||
+       data.paid !== true || !data.delivery){
+        throw new Error(
+            data && data.error
+                ? data.error
+                : "មិនទាន់មានព័ត៌មានកញ្ចប់នៅ Server ទេ។"
+        );
+    }
+
+    return data.delivery;
+}
+
+function renderDelivery(d){
+    byId("delivery-gmail").textContent = d.gmail || "";
+    byId("delivery-password").textContent = d.package_password || "";
+    byId("delivery-code").textContent = d.code_8_digits || "";
+
+    byId("delivery-message").textContent =
+        "សូមរក្សាទុកព័ត៌មានកញ្ចប់របស់អ្នក។";
+
+    byId("delivery-box").style.display = "block";
+}
+
+async function loadAndShowDelivery(id){
+    byId("delivery-box").style.display = "block";
+
+    [
+        "delivery-gmail",
+        "delivery-password",
+        "delivery-code"
+    ].forEach(x => {
+        byId(x).textContent = "កំពុងទាញព័ត៌មាន...";
+    });
+
+    byId("delivery-message").textContent = "សូមរង់ចាំ...";
+
+    try{
+        renderDelivery(await loadDeliveryForPurchase(id));
+    }catch(e){
+        console.error(e);
+
+        [
+            "delivery-gmail",
+            "delivery-password",
+            "delivery-code"
+        ].forEach(x => {
+            byId(x).textContent = "មិនទាន់មានព័ត៌មាន";
+        });
+
+        byId("delivery-message").textContent =
+            e.message +
+            " អ្នកអាចចូលប្រវត្តិការទិញ ហើយសាកល្បងផ្ទុកម្ដងទៀត។";
+    }
+}
+
+async function showPaymentSuccess(result){
+    if(paymentFinished) return;
+
+    paymentFinished = true;
+    stopPaymentTimers();
+
+    const saved = getPendingPurchase();
+
+    if(saved){
+        saved.status = "paid";
+        savePendingPurchase(saved);
+    }
+
+    byId("order-status").textContent = "PAID ✓";
+    byId("order-status").style.color = "#62e6a5";
+
+    byId("qr-area").style.display = "none";
+    byId("countdown").textContent = "បានទូទាត់រួច";
+
+    byId("payment-instruction").textContent =
+        "ការទូទាត់របស់អ្នកត្រូវបានផ្ទៀងផ្ទាត់ជោគជ័យ។";
+
+    showMessage(
+        "ការទូទាត់ជោគជ័យ! លេខបញ្ជាទិញ៖ " +
+        (result.receipt_code || ""),
+        "success"
+    );
+
+    // Refresh catalog immediately after the server confirms successful payment.
+    loadProducts();
+    await loadAndShowDelivery(currentPurchaseId);
+
+    byId("delivery-box").scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+    });
+}
+
+
+function showPaymentExpired(){
+    if(paymentFinished) return;
+
+    stopCountdown();
+    stopVerification();
+
+    byId("order-status").textContent = "QR EXPIRED";
+    byId("order-status").style.color = "#ff8d8d";
+
+    byId("qr-area").style.display = "none";
+    byId("countdown").textContent = "ផុតកំណត់";
+
+    byId("payment-instruction").textContent =
+        "QR បានផុតកំណត់។ ការផ្ទៀងផ្ទាត់ស្វ័យប្រវត្តិត្រូវបានបញ្ឈប់។ អ្នកអាចបង្កើត KHQR ថ្មីបាន។";
+}
+
+/*
+ * verifyPayment() បញ្ជូនលទ្ធផល៖
+ * true  = Server បញ្ជាក់ថាបង់រួច
+ * false = Server បញ្ជាក់ច្បាស់ថាមិនទាន់បង់
+ * null  = មិនអាចដឹងលទ្ធផល ឬមានកំហុស
+ */
+async function verifyPayment(manual=false){
+    if(!currentPurchaseId || isCheckingPayment || paymentFinished) return null;
+
+    const expiryTime = serverExpiresAt ? new Date(serverExpiresAt).getTime() : NaN;
+    if(!Number.isFinite(expiryTime)) return null;
+    const pendingForProvider = getPendingPurchase();
+    const provider = pendingForProvider?.provider === "aba" ? "aba" : "bakong";
+    if(manual){
+        if(provider!=="bakong" || Date.now()>=expiryTime || manualCheckAttempted) return null;
+        manualCheckAttempted=true;
+        const savedManual=getPendingPurchase();
+        if(savedManual?.purchaseId===currentPurchaseId){savedManual.manualCheckAttempted=true;savePendingPurchase(savedManual);}
+        const btn=byId("manual-check-button");
+        if(btn){btn.disabled=true;btn.style.display="none";}
+    }else if(Date.now()<expiryTime){
+        return null;
+    }
+
+    isCheckingPayment = true;
+
+    try{
+        const c = getCustomerCredentials();
+        if(!c.deviceSecret || !c.historyPin){
+            console.warn("Missing customer verification credentials");
+            return null;
+        }
+
+        const verifyFunction = provider === "aba"
+            ? "snv-verify-aba"
+            : "snv-verify-payment";
+
+        const {data, error} = await supabaseClient.functions.invoke(
+            verifyFunction,
+            {
+                body: {
+                    purchase_id: currentPurchaseId,
+                    device_secret: c.deviceSecret,
+                    history_pin: c.historyPin,
+                    manual_check: manual
+                }
+            }
+        );
+
+        // Update the displayed Bakong quota immediately after a Bakong verify call.
+        if (provider === "bakong") {
+            window.dispatchEvent(new Event("snv:bakong-quota-changed"));
+        }
+
+       if(error){
+    console.error("VERIFY PAYMENT ERROR:", error);
+    if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
+
+    if(error.context){
+        try{
+            const responseText = await error.context.text();
+            console.error("SERVER RESPONSE:", responseText);
+        }catch(e){
+            console.error("Cannot read server response:", e);
+        }
+    }
+
+    return null;
+}
+
+        if(data && data.success === true && data.paid === true &&
+           (data.status === "paid" || data.payment_status === "paid")){
+            byId("manual-check-button").style.display="none";
+            await showPaymentSuccess(data);
+            return true;
+        }
+
+        const status = data?.payment_status || data?.status || "";
+        const released = data?.reservation_released === true;
+        const pending = getPendingPurchase();
+
+        if(manual && data && data.success===true && data.paid===false){
+            const pendingNow=getPendingPurchase();
+            if(pendingNow && pendingNow.purchaseId===currentPurchaseId){
+                pendingNow.manualCheckAttempted=true;
+                savePendingPurchase(pendingNow);
+            }
+            byId("order-status").textContent="awaiting_payment";
+            byId("payment-instruction").textContent="មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
+            return false;
+        }
+
+        if(data && data.success === true && data.paid === false){
+            if(pending && pending.purchaseId === currentPurchaseId){
+                pending.status = status || "awaiting_payment";
+                pending.lastVerifyResult = false;
+                pending.lastVerifyAt = new Date().toISOString();
+                pending.reservationReleased = released;
+                savePendingPurchase(pending);
+            }
+
+            if(status){
+                byId("order-status").textContent =
+                    released ? "EXPIRED — RESERVATION RELEASED" : status;
+            }
+
+            // ដោះសោការបញ្ជាទិញថ្មីបាន តែពេល Server បញ្ជាក់ released=true ប៉ុណ្ណោះ
+            if(released && status === "expired"){
+                finishExpiredPurchase(true);
+                return false;
+            }
+
+            return false;
+        }
+
+        console.warn("Verification response is not conclusive:", data);
+        return null;
+
+    }catch(e){
+        console.error(e);
+        if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
+        return null;
+
+    }finally{
+        isCheckingPayment = false;
+    }
+}
+
+
+async function manualCheckPayment(){
+    if(manualCheckAttempted || !currentPurchaseId || isCheckingPayment || paymentFinished) return;
+    const p=getPendingPurchase();
+    if(p?.provider==="aba") return;
+    const btn=byId("manual-check-button");
+    if(btn){btn.disabled=true;btn.style.display="none";}
+    await verifyPayment(true);
+}
+
+function finishExpiredPurchase(serverConfirmed){
+    if(paymentFinished || serverConfirmed !== true) return;
+
+    const p = getPendingPurchase();
+    if(!p || p.purchaseId !== currentPurchaseId ||
+       p.reservationReleased !== true || p.status !== "expired"){
+        return;
+    }
+
+    stopPaymentTimers();
+    showPaymentExpired();
+    localStorage.removeItem(PENDING_PURCHASE_KEY);
+
+    byId("order-box").style.display = "none";
+    currentPurchaseId = null;
+    serverExpiresAt = null;
+
+    showMessage(
+        "Server បានបញ្ជាក់ថាការកក់ចាស់ត្រូវបានដោះរួចហើយ។ ឥឡូវនេះអ្នកអាចបញ្ជាទិញថ្មីបាន។",
+        "success"
+    );
+}
+
+// បិទផ្ទាំង QR។ ប្រសិនបើ QR ផុតកំណត់រួច ទើបលុប pending ចាស់
+// ដើម្បីកុំឱ្យវាត្រឡប់មកវិញក្រោយ Refresh។ ការបញ្ជាទិញមិនទាន់ផុតកំណត់
+// និងការទូទាត់ជោគជ័យ មិនត្រូវបានលុបចោលទេ។
+function closeOrderPanel(){
+    const orderBox = byId("order-box");
+    const pending = getPendingPurchase();
+    const expiryTime = pending && pending.expiresAt
+        ? new Date(pending.expiresAt).getTime()
+        : NaN;
+    const statusText = (byId("order-status")?.textContent || "").trim().toUpperCase();
+    const isExpired = statusText.includes("QR EXPIRED") ||
+        (Number.isFinite(expiryTime) && Date.now() >= expiryTime &&
+         !paymentFinished);
+
+    if(isExpired){
+        stopPaymentTimers();
+        localStorage.removeItem(PENDING_PURCHASE_KEY);
+        currentPurchaseId = null;
+        serverExpiresAt = null;
+        isCheckingPayment = false;
+    }
+
+    if(orderBox){
+        orderBox.style.display = "none";
+    }
+}
+
+
+function scheduleNextVerification(){
+    if(!currentPurchaseId || paymentFinished || verifyTimeout || verificationAttempted) return;
+
+    const expiryTime = serverExpiresAt
+        ? new Date(serverExpiresAt).getTime()
+        : NaN;
+
+    if(!Number.isFinite(expiryTime)){
+        stopVerification();
+        return;
+    }
+
+    const pending = getPendingPurchase();
+    if(pending?.purchaseId === currentPurchaseId &&
+       pending.verificationAttempted === true){
+        verificationAttempted = true;
+        return;
+    }
+
+    // ផ្ទៀងផ្ទាត់ចុងក្រោយតែម្តង នៅពេល QR ផុតកំណត់ពិតប្រាកដ។
+    const delay = Math.max(0, expiryTime - Date.now());
+
+    verifyTimeout = setTimeout(async () => {
+        verifyTimeout = null;
+
+        if(!currentPurchaseId || paymentFinished || verificationAttempted) return;
+
+        const currentExpiry = serverExpiresAt
+            ? new Date(serverExpiresAt).getTime()
+            : NaN;
+
+        if(!Number.isFinite(currentExpiry) || Date.now() < currentExpiry){
+            scheduleNextVerification();
+            return;
+        }
+
+        verificationAttempted = true;
+
+        const saved = getPendingPurchase();
+        if(saved?.purchaseId === currentPurchaseId){
+            saved.verificationAttempted = true;
+            savePendingPurchase(saved);
+        }
+
+        // មិនកំណត់ពេលពិនិត្យម្ដងទៀតទេ ទោះលទ្ធផលមិនទាន់បង់ក៏ដោយ។
+        await verifyPayment();
+    }, delay);
+}
+
+function startPaymentVerification(id, expiry){
+    stopVerification();
+
+    currentPurchaseId = id;
+    serverExpiresAt = expiry || null;
+
+    paymentFinished = false;
+    isCheckingPayment = false;
+    const savedManual=getPendingPurchase();
+    manualCheckAttempted=!!(savedManual && savedManual.purchaseId===id && savedManual.manualCheckAttempted===true);
+    const manualBtn=byId("manual-check-button");
+    const isBakong=savedManual?.provider!=="aba";
+    if(manualBtn){manualBtn.disabled=manualCheckAttempted;manualBtn.style.display=(isBakong && !manualCheckAttempted)?"block":"none";}
+
+    const expiryTime = serverExpiresAt
+        ? new Date(serverExpiresAt).getTime()
+        : NaN;
+
+    if(!Number.isFinite(expiryTime)){
+        showPaymentExpired();
+        return;
+    }
+
+    const pending = getPendingPurchase();
+    verificationAttempted = !!(
+        pending &&
+        pending.purchaseId === id &&
+        pending.verificationAttempted === true
+    );
+
+    scheduleNextVerification();
+}
+
+
+
+async function restorePendingPurchase(){
+    const p = getPendingPurchase();
+
+    if(!p || !p.purchaseId) return;
+
+    currentPurchaseId = p.purchaseId;
+    serverExpiresAt = p.expiresAt || null;
+
+    paymentFinished = p.status === "paid";
+
+    byId("receipt-code").textContent = p.receiptCode || "-";
+    byId("order-product").textContent = p.productName || "-";
+
+    const n = Number(p.amount);
+
+    byId("order-amount").textContent =
+        Number.isFinite(n)
+            ? n.toFixed(2) + " " + (p.currency || "USD")
+            : "-";
+
+    byId("order-status").textContent =
+        p.status || "awaiting_payment";
+
+    byId("qr-area").style.display = "none";
+    byId("order-box").style.display = "block";
+    manualCheckAttempted=p.manualCheckAttempted===true;
+    const restoreManualBtn=byId("manual-check-button");
+    if(restoreManualBtn){restoreManualBtn.disabled=manualCheckAttempted;restoreManualBtn.style.display=(p.provider!=="aba" && !manualCheckAttempted && p.status!=="paid" && p.status!=="expired" && Date.now()<new Date(serverExpiresAt).getTime())?"block":"none";}
+
+    if(p.status === "paid"){
+        paymentFinished = true;
+
+        byId("countdown").textContent = "បានទូទាត់រួច";
+
+        byId("payment-instruction").textContent =
+            "ការទូទាត់បានជោគជ័យ។ កំពុងស្ដារព័ត៌មានកញ្ចប់របស់អ្នក...";
+
+        await loadAndShowDelivery(p.purchaseId);
+        return;
+    }
+
+    const expiryTime = p.expiresAt
+        ? new Date(p.expiresAt).getTime()
+        : NaN;
+
+    if(!Number.isFinite(expiryTime)){
+        showPaymentExpired();
+        return;
+    }
+
+    byId("countdown").textContent = Date.now()>=expiryTime ? "ផុតកំណត់" : "កំពុងរាប់ថយក្រោយ";
+
+    byId("payment-instruction").textContent =
+        "បានស្ដារលេខបញ្ជាទិញ។ ប្រព័ន្ធកំពុងពិនិត្យការទូទាត់។";
+
+    startCountdown();
+    startPaymentVerification(p.purchaseId, p.expiresAt);
+}
+
+
+
+async function createPayment(productId, button, product){
+    const productToCheck = product || selectedProduct;
+
+    if(productToCheck && isFreePackage(productToCheck)){
+        await openRandomPrankMedia();
+        return;
+    }
+
+    if(productToCheck && String(productToCheck.id) === String(productId) &&
+       isCatalogProductSoldOut(productToCheck)){
+        showMessage("កញ្ចប់នេះលក់អស់ហើយ។ សូមជ្រើសរើសកញ្ចប់ផ្សេង។", "error");
+        if(button){
+            button.disabled = true;
+            button.textContent = "ដាច់ហើយ";
+        }
+        return;
+    }
+
+    if(isCreatingPayment) return;
+
+    const old = getPendingPurchase();
+
+    // រារាំងតែការទិញដែល QR ចាស់នៅមានសុពលភាព
+    if(old && old.purchaseId && old.status !== "paid"){
+        const oldExpiry = old.expiresAt
+            ? new Date(old.expiresAt).getTime()
+            : NaN;
+
+        if(!Number.isFinite(oldExpiry) || Date.now() < oldExpiry){
+            showMessage(
+                "អ្នកមាន KHQR ដែលនៅមានសុពលភាព។ សូមប្រើ QR ចាស់ ឬរង់ចាំឱ្យវាផុតកំណត់សិន។",
+                "error"
+            );
+            closeProductModal();
+            byId("order-box").scrollIntoView({behavior:"smooth"});
+            return;
+        }
+    }
+
+    isCreatingPayment = true;
+    clearMessage();
+
+    button.disabled = true;
+    button.textContent = "កំពុងបង្កើត KHQR...";
+
+    try{
+        stopPaymentTimers();
+
+        currentPurchaseId = null;
+        serverExpiresAt = null;
+        paymentFinished = false;
+        isCheckingPayment = false;
+
+        byId("delivery-box").style.display = "none";
+        byId("order-box").style.display = "none";
+
+        const c = getOrCreateCustomerCredentials();
+
+        const providerSelect = byId("payment-provider");
+        const provider = providerSelect && providerSelect.value === "aba"
+            ? "aba"
+            : "bakong";
+
+        const createFunction = provider === "aba"
+            ? "snv-create-aba"
+            : "snv-create-khqr";
+
+        const {data, error} =
+            await supabaseClient.functions.invoke(
+                createFunction,
+                {
+                    body: {
+                        product_id: productId,
+                        device_secret: c.deviceSecret,
+                        history_pin: c.historyPin
+                    }
+                }
+            );
+
+        if(error){
+            let detail = error.message || "Unknown error";
+            let httpStatus = "";
+
+            try{
+                const response = error.context;
+
+                if(response && typeof response.clone === "function"){
+                    httpStatus = response.status
+                        ? "HTTP " + response.status
+                        : "";
+
+                    const raw = await response.clone().text();
+
+                    if(raw){
+                        try{
+                            const body = JSON.parse(raw);
+
+                            const safeParts = [
+                                body.error,
+                                body.message,
+                                body.msg,
+                                body.code,
+                                body.details,
+                                body.hint
+                            ].filter(v =>
+                                typeof v === "string" && v.trim()
+                            );
+
+                            detail = safeParts.length
+                                ? safeParts.join(" | ")
+                                : raw.slice(0, 900);
+
+                        }catch(parseError){
+                            detail = raw.slice(0, 900);
+                        }
+                    }
+                }
+            }catch(readError){}
+
+            throw new Error(
+                "មិនអាចបង្កើត KHQR បានទេ។ " +
+                (httpStatus ? httpStatus + " — " : "") +
+                detail
+            );
+        }
+
+        if(!data ||
+           data.success !== true ||
+           !data.purchase ||
+           !data.payment ||
+           !(data.payment.qr || (provider === "aba" && data.payment.qr_image))){
+
+            throw new Error(
+                data && data.error
+                    ? data.error
+                    : "ទិន្នន័យ KHQR មិនត្រឹមត្រូវទេ។"
+            );
+        }
+
+        const p = data.purchase;
+        const pay = data.payment;
+
+        if(!p.id){
+            throw new Error("Server មិនបានផ្ញើ purchase ID មកទេ។");
+        }
+
+        saveCustomerCredentials(c.deviceSecret, c.historyPin);
+
+        byId("saved-pin").textContent = c.historyPin;
+        byId("receipt-code").textContent = p.receipt_code || "-";
+
+        byId("order-product").textContent =
+            p.product_name || p.item_title || "-";
+
+        const n = Number(p.amount ?? p.total);
+
+        byId("order-amount").textContent =
+            Number.isFinite(n)
+                ? n.toFixed(2) + " " + (p.currency || "USD")
+                : "-";
+
+        byId("order-status").textContent =
+            p.payment_status || "awaiting_payment";
+
+        byId("order-status").style.color = "#62e6a5";
+        byId("qr-area").style.display = "block";
+
+        byId("payment-instruction").textContent =
+            (provider === "aba" ? "ABA KHQR៖ " : "Bakong KHQR៖ ") +
+            "សូមស្កេន QR។ អ្នកអាចពិនិត្យការទូទាត់ដោយដៃបាន ១ ដង ហើយប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ចុងក្រោយនៅពេល QR ផុតកំណត់។";
+
+        displayPaymentQR(pay, provider);
+
+        const expiry = pay.expires_at ||
+            new Date(
+                Date.now() +
+                Number(pay.expires_in_seconds || 90) * 1000
+            ).toISOString();
+
+        savePendingPurchase({
+            purchaseId: p.id,
+            receiptCode: p.receipt_code || "",
+            productName: p.product_name || p.item_title || "",
+            amount: p.amount ?? p.total,
+            currency: p.currency || "USD",
+            provider: provider,
+            expiresAt: expiry,
+            status: "awaiting_payment",
+            lastVerifyResult: null,
+            lastVerifyAt: null,
+            verificationAttempted: false
+        });
+
+        byId("order-box").style.display = "block";
+
+        closeProductModal();
+
+        serverExpiresAt = expiry;
+
+        startCountdown();
+        startPaymentVerification(p.id, expiry);
+
+        let msg =
+            "បានបង្កើត KHQR ដោយជោគជ័យ។ សូមស្កេនដើម្បីទូទាត់។";
+
+        if(c.isNew){
+            msg +=
+                " Recovery PIN របស់អ្នកគឺ " +
+                c.historyPin +
+                "។ សូមចម្លង និងរក្សាទុក PIN នេះ។";
+        }
+
+        showMessage(msg, "success");
+
+        byId("order-box").scrollIntoView({
+            behavior: "smooth"
+        });
+
+    }catch(e){
+        console.error(e);
+
+        showMessage(
+            e.message || "មានបញ្ហាក្នុងការបង្កើត KHQR។",
+            "error"
+        );
+
+    }finally{
+        isCreatingPayment = false;
+        button.disabled = false;
+        button.textContent = "បញ្ជាទិញ";
+    }
+}
+
+function openHistoryModal(){
+    byId("history-modal").classList.add("show");
+    document.body.style.overflow = "hidden";
+
+    const c = getCustomerCredentials();
+
+    byId("saved-pin").textContent =
+        c.historyPin || "មិនទាន់មាន PIN";
+
+    byId("history-list").innerHTML = "";
+
+    if(c.deviceSecret && c.historyPin){
+        loadPurchaseHistory();
+    }else{
+        showHistoryMessage(
+            "មិនទាន់មានព័ត៌មានអតិថិជននៅលើឧបករណ៍នេះទេ។ ប្រសិនបើអ្នកធ្លាប់ទិញ សូមប្រើ Recovery PIN ខាងក្រោម។"
+        );
+    }
+}
+
+function closeHistoryModal(){
+    byId("history-modal").classList.remove("show");
+
+    if(!byId("product-modal").classList.contains("show")){
+        document.body.style.overflow = "";
+    }
+}
+
+function formatDate(v){
+    if(!v) return "-";
+
+    const d = new Date(v);
+
+    return Number.isNaN(d.getTime())
+        ? "-"
+        : d.toLocaleString("km-KH");
+}
+
+function renderPurchaseHistory(purchases){
+    const list = byId("history-list");
+    list.innerHTML = "";
+
+    const paid = Array.isArray(purchases)
+        ? purchases.filter(p =>
+            p.payment_status === "paid" ||
+            p.status === "paid"
+        )
+        : [];
+
+    if(!paid.length){
+        showHistoryMessage(
+            "មិនទាន់មានប្រវត្តិការទិញដែលបានបង់ប្រាក់ទេ។"
+        );
+        return;
+    }
+
+    showHistoryMessage(
+        "បានផ្ទុកប្រវត្តិការទិញរួចរាល់។"
+    );
+
+    paid.forEach(p => {
+        const item = document.createElement("div");
+        item.className = "history-item";
+
+        const title = document.createElement("div");
+        title.className = "history-item-title";
+        title.textContent =
+            p.item_title || p.product_name || "Package";
+
+        const receipt = document.createElement("div");
+        receipt.className = "history-item-line";
+        receipt.textContent =
+            "លេខបញ្ជាទិញ៖ " + (p.receipt_code || "-");
+
+        const price = document.createElement("div");
+        price.className = "history-item-line";
+
+        const n = Number(p.total ?? p.amount);
+
+        price.textContent =
+            "តម្លៃ៖ " +
+            (Number.isFinite(n)
+                ? n.toFixed(2) + " " + (p.currency || "USD")
+                : "-");
+
+        const date = document.createElement("div");
+        date.className = "history-item-line";
+        date.textContent =
+            "ថ្ងៃទិញ៖ " + formatDate(p.paid_at);
+
+        const status = document.createElement("div");
+        status.className =
+            "history-item-line history-item-status";
+        status.textContent = "PAID ✓";
+
+        item.append(title, receipt, price, date, status);
+
+        if(p.delivery){
+            const d = p.delivery;
+
+            [
+                ["Gmail", d.gmail],
+                ["Password", d.package_password],
+                ["លេខកូដ", d.code_8_digits]
+            ].forEach(pair => {
+                const x = document.createElement("div");
+                x.className = "history-item-line";
+                x.textContent =
+                    pair[0] + "៖ " + (pair[1] || "-");
+                item.appendChild(x);
+            });
+
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = "លុបកញ្ចប់";
+
+            b.addEventListener("click", async () => {
+                const confirmed = window.confirm(
+                    "តើអ្នកប្រាកដថាចង់លាក់កញ្ចប់នេះចេញពីប្រវត្តិការទិញរបស់អ្នកមែនទេ?\n\nទិន្នន័យដើមនឹងមិនត្រូវបានលុបទេ ហើយ Admin នៅតែអាចមើលឃើញ។"
+                );
+                if (!confirmed) return;
+
+                const credentials = getCustomerCredentials();
+                if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret || "")) {
+                    showHistoryMessage("មិនមាន Device Secret ត្រឹមត្រូវទេ។ សូមស្ដារគណនីជាមុនសិន។");
+                    return;
+                }
+
+                b.disabled = true;
+                b.textContent = "កំពុងលាក់...";
+
+                try {
+                    const { data, error } = await supabaseClient.functions.invoke(
+                        "snv-purchase-history",
+                        {
+                            body: {
+                                action: "hide",
+                                device_secret: credentials.deviceSecret,
+                                purchase_id: p.id
+                            }
+                        }
+                    );
+
+                    if (error) throw new Error(error.message || "Hide request failed");
+                    if (!data || data.success !== true) {
+                        throw new Error(data?.error || "មិនអាចលាក់កញ្ចប់បានទេ។");
+                    }
+
+                    item.remove();
+                    const remainingItems = list.querySelectorAll(".history-item");
+                    showHistoryMessage(
+                        remainingItems.length
+                            ? "បានលាក់កញ្ចប់នេះចេញពីប្រវត្តិរបស់អ្នកហើយ។ Admin នៅតែអាចមើលឃើញ។"
+                            : "បានលាក់កញ្ចប់នេះហើយ។ មិនមានប្រវត្តិការទិញផ្សេងទៀតទេ។"
+                    );
+                } catch (error) {
+                    console.error("Hide purchase:", error);
+                    showHistoryMessage("មិនអាចលាក់កញ្ចប់បានទេ៖ " + (error.message || "សូមព្យាយាមម្ដងទៀត។"));
+                    b.disabled = false;
+                    b.textContent = "លុបកញ្ចប់";
+                }
+            });
+
+            item.appendChild(b);
+        }
+
+        list.appendChild(item);
+    });
+}
+async function loadPurchaseHistory(){  
+ if (extraCatalogReadyPromise) {
+  try { await extraCatalogReadyPromise; } catch (catalogError) { console.warn("Package image catalog:", catalogError); }
+ }
+ const c=getCustomerCredentials();  
+ if(!c.deviceSecret){  
+  showHistoryMessage("មិនមាន Device Secret ទេ។ សូមប្រើ Recovery PIN ដើម្បីស្ដារគណនី។");  
+  return;  
+ }  
+ showHistoryMessage("កំពុងផ្ទុកប្រវត្តិការទិញ...");  
+ byId("load-history").disabled=true;  
+ try{  
+  const {data,error}=await supabaseClient.functions.invoke("snv-purchase-history",{  
+   body:{action:"history",device_secret:c.deviceSecret}  
+  });  
+  if(error)throw new Error(error.message||"History request failed");  
+  if(!data||data.success!==true)throw new Error(data&&data.error?data.error:"មិនអាចផ្ទុកប្រវត្តិការទិញបានទេ។");  
+  renderPurchaseHistory(data.purchases||[]);  
+ }catch(e){  
+  console.error(e);  
+  showHistoryMessage("មិនអាចផ្ទុកប្រវត្តិការទិញបានទេ៖ "+e.message);  
+ }finally{  
+  byId("load-history").disabled=false;  
+ }  
+}  
+const CORRECTION_POLL_INTERVAL_MS = 5000;
+const CORRECTION_ALLOWED_FIELDS = [
+    "game_uid", "game_email", "game_case_id", "game_reference_code"
+];
+const CORRECTION_FIELD_LABELS = {
+    game_uid: "Game UID",
+    game_email: "Game Email",
+    game_case_id: "លេខសម្គាល់គណនី",
+    game_reference_code: "លេខកូដ 8 ខ្ទង់"
+};
+let correctionPollTimer = null;
+let correctionPollBusy = false;
+let correctionSubmitting = false;
+let activeCorrection = null;
+let activeCorrectionKey = "";
+let dismissedCorrectionKey = "";
+const COMPLETION_POLL_INTERVAL_MS = 7000;
+const COMPLETION_SEEN_KEY = "snv_seen_completion_v1";
+let completionPollTimer = null;
+let completionPollBusy = false;
+let activeCompletionId = "";
+
+function getSeenCompletionIds() {
+    try {
+        const value = JSON.parse(localStorage.getItem(COMPLETION_SEEN_KEY) || "[]");
+        return Array.isArray(value) ? value.map(String) : [];
+    } catch (_) { return []; }
+}
+
+function closeCompletionModal(markSeen) {
+    if (markSeen && activeCompletionId) {
+        const seen = getSeenCompletionIds();
+        if (!seen.includes(activeCompletionId)) seen.push(activeCompletionId);
+        try { localStorage.setItem(COMPLETION_SEEN_KEY, JSON.stringify(seen.slice(-200))); } catch (_) {}
+    }
+    byId("completion-modal").classList.remove("show");
+    activeCompletionId = "";
+    if (!document.querySelector(".modal.show")) document.body.style.overflow = "";
+}
+
+function renderCustomerCompletion(purchase) {
+    if (!purchase || !purchase.id || typeof purchase.admin_message !== "string" || !purchase.admin_message.trim()) return;
+    const id = String(purchase.id);
+    if (getSeenCompletionIds().includes(id)) return;
+    if (document.querySelector(".modal.show")) return;
+
+    const product = extraProducts.find(x => String(x.id) === String(purchase.catalog_id));
+    const image = byId("completion-order-image");
+    image.removeAttribute("src");
+    image.style.display = "none";
+    if (product) {
+        const urls = extraImages(product);
+        if (urls.length) {
+            image.src = urls[0];
+            image.alt = product.title || purchase.item_title || "Package";
+            image.style.display = "block";
+            image.onerror = () => { image.style.display = "none"; };
+        }
+    }
+    byId("completion-order-title").textContent = "កញ្ចប់៖ " + (purchase.item_title || (product && product.title) || "Package");
+    byId("completion-order-receipt").textContent = "លេខបញ្ជាទិញ៖ " + (purchase.receipt_code || "-");
+    byId("completion-message").textContent = purchase.admin_message.trim();
+    activeCompletionId = id;
+    byId("completion-modal").classList.add("show");
+    document.body.style.overflow = "hidden";
+}
+
+async function pollPendingCompletions() {
+    if (completionPollBusy || document.hidden || document.querySelector(".modal.show")) return;
+    const credentials = getCustomerCredentials();
+    if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret || "")) return;
+    completionPollBusy = true;
+    try {
+        const { data, error } = await supabaseClient.functions.invoke("snv-purchase-history", {
+            body: { action: "history", device_secret: credentials.deviceSecret }
+        });
+        if (error) throw error;
+        if (!data || data.success !== true) throw new Error(data && data.error ? data.error : "Completion check failed");
+        const seen = new Set(getSeenCompletionIds());
+        const pending = (Array.isArray(data.purchases) ? data.purchases : []).find(p =>
+            p && p.purchase_type === "topup" && p.payment_status === "paid" &&
+            typeof p.admin_message === "string" && p.admin_message.trim() &&
+            !seen.has(String(p.id))
+        );
+        if (pending) renderCustomerCompletion(pending);
+    } catch (error) {
+        console.warn("Completion popup polling:", error);
+    } finally { completionPollBusy = false; }
+}
+
+function startCompletionPolling() {
+    if (completionPollTimer) clearInterval(completionPollTimer);
+    pollPendingCompletions();
+    completionPollTimer = setInterval(pollPendingCompletions, COMPLETION_POLL_INTERVAL_MS);
+}
+
+function correctionKeyFor(purchase) {
+    const c = purchase && purchase.correction;
+    if (!purchase || !c) return "";
+    return String(purchase.id || "") + "|" +
+        String(c.expires_at || "") + "|" +
+        (Array.isArray(c.requested_fields) ? c.requested_fields.join(",") : "");
+}
+
+function correctionSetMessage(message, type) {
+    const el = byId("correction-message");
+    el.textContent = message || "";
+    el.style.color = type === "success" ? "#62e6a5" :
+        type === "error" ? "#ff8585" : "#c5cce0";
+}
+
+function closeCorrectionModal(dismiss) {
+    if (dismiss && activeCorrectionKey) {
+        dismissedCorrectionKey = activeCorrectionKey;
+    }
+    byId("correction-modal").classList.remove("show");
+    if (!document.querySelector(".modal.show")) {
+        document.body.style.overflow = "";
+    }
+}
+
+function renderCustomerCorrection(purchase) {
+    const correction = purchase.correction;
+    const fields = correction.requested_fields;
+    if (!Array.isArray(fields) || !fields.length ||
+        !fields.every(f => CORRECTION_ALLOWED_FIELDS.includes(f)) ||
+        new Set(fields).size !== fields.length) return;
+
+    const key = correctionKeyFor(purchase);
+    if (!key || key === dismissedCorrectionKey) return;
+    if (key === activeCorrectionKey && byId("correction-modal").classList.contains("show")) {
+        return; // កុំបង្កើត input ថ្មីពេលអតិថិជនកំពុងវាយ
+    }
+
+    activeCorrection = purchase;
+    activeCorrectionKey = key;
+    correctionSubmitting = false;
+
+    const summary = byId("correction-order-summary");
+    summary.innerHTML = "";
+
+    const product = extraProducts.find(x =>
+        String(x.id) === String(purchase.catalog_id)
+    );
+    if (product) {
+        const urls = extraImages(product);
+        if (urls.length) {
+            const img = document.createElement("img");
+            img.className = "correction-order-image";
+            img.alt = product.title || "Package";
+            img.src = urls[0];
+            img.onerror = () => { img.style.display = "none"; };
+            summary.appendChild(img);
+        }
+    }
+
+    const title = document.createElement("div");
+    title.textContent = "កញ្ចប់៖ " + (purchase.item_title || "Package");
+    const receipt = document.createElement("div");
+    receipt.textContent = "លេខបញ្ជាទិញ៖ " + (purchase.receipt_code || "-");
+    const amount = document.createElement("div");
+    const n = Number(purchase.total ?? purchase.amount);
+    amount.textContent = "តម្លៃ៖ " + (Number.isFinite(n)
+        ? n.toFixed(2) + " " + (purchase.currency || "USD") : "-");
+    const paid = document.createElement("div");
+    paid.textContent = "ស្ថានភាព៖ PAID ✓";
+    paid.style.color = "#62e6a5";
+    summary.append(title, receipt, amount, paid);
+
+    const holder = byId("correction-fields");
+    holder.innerHTML = "";
+    CORRECTION_ALLOWED_FIELDS.forEach(field => {
+        const row = document.createElement("div");
+        row.className = "correction-field-row" +
+            (fields.includes(field) ? " requested" : "");
+        const label = document.createElement("label");
+        label.className = "correction-field-label";
+        label.textContent = CORRECTION_FIELD_LABELS[field] +
+            (fields.includes(field) ? " • ត្រូវកែ" : "");
+        row.appendChild(label);
+
+        const current = (correction.current_values &&
+            correction.current_values[field] != null)
+            ? correction.current_values[field]
+            : (purchase[field] || "");
+
+        if (fields.includes(field)) {
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = "correction-input";
+            input.id = "correction-field-" + field;
+            input.autocomplete = "off";
+            input.value = String(current);
+            input.placeholder = "បញ្ចូលព័ត៌មានត្រឹមត្រូវ";
+            label.htmlFor = input.id;
+            row.appendChild(input);
+            const hint = document.createElement("div");
+            hint.className = "correction-hint";
+            hint.textContent = "សូមកែតែព័ត៌មាននេះតាមការស្នើរបស់ Admin";
+            row.appendChild(hint);
+        } else {
+            const value = document.createElement("div");
+            value.className = "correction-field-value";
+            value.textContent = String(current || "-");
+            row.appendChild(value);
+        }
+        holder.appendChild(row);
+    });
+
+    correctionSetMessage("", "info");
+    byId("correction-submit").disabled = false;
+    byId("correction-submit").textContent = "បញ្ជូនព័ត៌មានកែតម្រូវ";
+    byId("correction-modal").classList.add("show");
+    document.body.style.overflow = "hidden";
+}
+
+async function pollPendingCorrections() {
+    if (correctionPollBusy) return;
+    const credentials = getCustomerCredentials();
+    if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret)) return;
+    if (document.hidden) return;
+
+    correctionPollBusy = true;
+    try {
+        const { data, error } = await supabaseClient.functions.invoke(
+            "snv-purchase-history",
+            { body: { action: "history", device_secret: credentials.deviceSecret } }
+        );
+        if (error) throw error;
+        if (!data || data.success !== true) throw new Error(data?.error || "History check failed");
+
+        const purchases = Array.isArray(data.purchases) ? data.purchases : [];
+        const pending = purchases.find(p => {
+            if (!p || p.payment_status !== "paid" || !p.correction) return false;
+            const expiry = Date.parse(p.correction.expires_at || "");
+            return Number.isFinite(expiry) && expiry > Date.now() &&
+                correctionKeyFor(p) !== dismissedCorrectionKey;
+        });
+
+        if (pending) {
+            renderCustomerCorrection(pending);
+        } else if (activeCorrectionKey && byId("correction-modal").classList.contains("show")) {
+            // សំណើត្រូវបានបញ្ចប់ ឬផុតកំណត់នៅលើឧបករណ៍ផ្សេង
+            closeCorrectionModal(false);
+            activeCorrection = null;
+            activeCorrectionKey = "";
+        }
+    } catch (error) {
+        console.warn("Correction polling:", error);
+    } finally {
+        correctionPollBusy = false;
+    }
+}
+
+function startCorrectionPolling() {
+    if (correctionPollTimer) clearInterval(correctionPollTimer);
+    pollPendingCorrections();
+    correctionPollTimer = setInterval(pollPendingCorrections, CORRECTION_POLL_INTERVAL_MS);
+}
+
+async function submitCustomerCorrection() {
+    if (correctionSubmitting || !activeCorrection) return;
+    const credentials = getCustomerCredentials();
+    if (!/^[a-f0-9]{64}$/i.test(credentials.deviceSecret)) {
+        correctionSetMessage("មិនអាចផ្ទៀងផ្ទាត់អតិថិជនបានទេ។ សូមចូលប្រើឧបករណ៍ដែលធ្លាប់ធ្វើការបញ្ជាទិញ។", "error");
+        return;
+    }
+
+    const requested = activeCorrection.correction.requested_fields;
+    const values = {};
+    for (const field of requested) {
+        const input = byId("correction-field-" + field);
+        const value = input ? input.value.trim() : "";
+        if (!value) {
+            correctionSetMessage("សូមបំពេញ " + CORRECTION_FIELD_LABELS[field] + " ជាមុនសិន។", "error");
+            if (input) input.focus();
+            return;
+        }
+        values[field] = value;
+    }
+
+    correctionSubmitting = true;
+    byId("correction-submit").disabled = true;
+    byId("correction-submit").textContent = "កំពុងបញ្ជូន...";
+    correctionSetMessage("កំពុងរក្សាទុកព័ត៌មានកែតម្រូវ...", "info");
+
+    try {
+        const { data, error } = await supabaseClient.functions.invoke(
+            "snv-extra-submit-correction",
+            {
+                body: {
+                    action: "customer-submit",
+                    device_secret: credentials.deviceSecret,
+                    purchase_id: activeCorrection.id,
+                    values
+                }
+            }
+        );
+        if (error) throw new Error(error.message || "Correction submit failed");
+        if (!data || data.success !== true) {
+            throw new Error(data?.error || "មិនអាចរក្សាទុកព័ត៌មានបានទេ។");
+        }
+
+        correctionSetMessage("បានកែព័ត៌មានជោគជ័យ! ការទូទាត់របស់អ្នកនៅតែ PAID។", "success");
+        dismissedCorrectionKey = activeCorrectionKey;
+        setTimeout(() => {
+            closeCorrectionModal(false);
+            activeCorrection = null;
+            activeCorrectionKey = "";
+            dismissedCorrectionKey = "";
+            pollPendingCorrections();
+        }, 900);
+    } catch (error) {
+        console.error("Customer correction submit:", error);
+        correctionSetMessage(error.message || "មានបញ្ហាក្នុងការរក្សាទុកព័ត៌មាន។", "error");
+    } finally {
+        correctionSubmitting = false;
+        byId("correction-submit").disabled = false;
+        byId("correction-submit").textContent = "បញ្ជូនព័ត៌មានកែតម្រូវ";
+    }
+}
+
+async function recoverPurchaseHistory(){  
+ const pin=byId("recovery-pin-input").value.trim();  
+ if(!/^\d{8,12}$/.test(pin)){  
+  showHistoryMessage("សូមបញ្ចូល Recovery PIN ដែលមាន 8 ដល់ 12 ខ្ទង់។");  
+  return;  
+ }  
+ const secret=randomHex(32);  
+ byId("recover-history").disabled=true;  
+ showHistoryMessage("កំពុងស្ដារប្រវត្តិការទិញ...");  
+ try{  
+  const {data,error}=await supabaseClient.functions.invoke("snv-purchase-history",{  
+   body:{action:"recover",history_pin:pin,new_device_secret:secret}  
+  });  
+  if(error)throw new Error(error.message||"Recovery request failed");  
+  if(!data||data.success!==true)throw new Error(data&&data.error?data.error:"ស្ដារប្រវត្តិការទិញមិនបានទេ។");  
+  saveCustomerCredentials(secret,pin);  
+  byId("saved-pin").textContent=pin;  
+  byId("recovery-pin-input").value="";  
+  renderPurchaseHistory(data.purchases||[]);  
+  showHistoryMessage("បានស្ដារប្រវត្តិការទិញជោគជ័យ។ ឧបករណ៍នេះត្រូវបានភ្ជាប់ទៅគណនីរបស់អ្នកហើយ។");  
+ }catch(e){  
+  console.error(e);  
+  showHistoryMessage("ស្ដារមិនបានទេ៖ "+e.message);  
+ }finally{  
+  byId("recover-history").disabled=false;  
+ }  
+}  
+function receivedPackage(){  
+ if(!paymentFinished){  
+  showMessage("សូមរង់ចាំការទូទាត់ជោគជ័យ និងព័ត៌មានកញ្ចប់ជាមុនសិន។","error");  
+  return;  
+ }  
+ const gmail=byId("delivery-gmail").textContent.trim();  
+ const password=byId("delivery-password").textContent.trim();  
+ const code=byId("delivery-code").textContent.trim();  
+ if(!gmail||!password||!code||gmail==="កំពុងទាញព័ត៌មាន..."||password==="កំពុងទាញព័ត៌មាន..."||code==="កំពុងទាញព័ត៌មាន..."){  
+  showMessage("សូមរង់ចាំរហូតដល់ព័ត៌មានកញ្ចប់ទាំងអស់បង្ហាញសិន។","error");  
+  return;  
+ }  
+ stopPaymentTimers();  
+ localStorage.removeItem(PENDING_PURCHASE_KEY);  
+ window.location.reload();  
+}  
+byId("received-package-button").addEventListener("click",receivedPackage);  
+byId("refresh-button").addEventListener("click",loadProducts);  
+byId("close-modal").addEventListener("click",closeProductModal);  
+byId("previous-image").addEventListener("click",()=>changeModalImage(-1));  
+byId("next-image").addEventListener("click",()=>changeModalImage(1));  
+byId("modal-buy-button").addEventListener("click",function(){
+ if(!selectedProduct || isCatalogProductSoldOut(selectedProduct)) return;
+ if(isFreePackage(selectedProduct)){
+  openRandomPrankMedia();
+ }else{
+  createPayment(selectedProduct.id,this,selectedProduct);
+ }
+});
+byId("prank-media-modal").addEventListener("click",closePrankMedia);
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape" && byId("prank-media-modal").classList.contains("show")){
+  closePrankMedia();
+ }
+});
+byId("product-modal").addEventListener("click",e=>{  
+ if(e.target===byId("product-modal"))closeProductModal();  
+});  
+byId("snv-menu-toggle").addEventListener("click",()=>{
+ byId("snv-menu-toggle").style.display="none";
+ byId("open-history").style.display="block";
+});
+byId("open-history").addEventListener("click",()=>{
+ byId("open-history").style.display="none";
+ byId("snv-menu-toggle").style.display="block";
+ openHistoryModal();
+});  
+byId("close-history").addEventListener("click",closeHistoryModal);  
+byId("history-modal").addEventListener("click",e=>{  
+ if(e.target===byId("history-modal"))closeHistoryModal();  
+});  
+byId("load-history").addEventListener("click",loadPurchaseHistory);  
+byId("recover-history").addEventListener("click",recoverPurchaseHistory);
+byId("correction-close").addEventListener("click",()=>closeCorrectionModal(true));
+byId("correction-submit").addEventListener("click",submitCustomerCorrection);
+byId("correction-modal").addEventListener("click",e=>{if(e.target===byId("correction-modal"))closeCorrectionModal(true)});  
+byId("completion-close").addEventListener("click",()=>closeCompletionModal(true));
+byId("completion-close-x").addEventListener("click",()=>closeCompletionModal(true));
+byId("completion-modal").addEventListener("click",e=>{if(e.target===byId("completion-modal"))closeCompletionModal(true)});
+byId("copy-pin").addEventListener("click",async()=>{  
+ const pin=byId("saved-pin").textContent;  
+ if(!/^\d{8,12}$/.test(pin)){  
+  showHistoryMessage("មិនមាន PIN សម្រាប់ចម្លងទេ។");  
+  return;  
+ }  
+ const ok=await copyText(pin);  
+ showHistoryMessage(ok?"បានចម្លង Recovery PIN រួចហើយ។ សូមរក្សាទុកវា។":"មិនអាចចម្លងបានទេ។ សូមជ្រើសរើសលេខ PIN ដោយដៃ។");  
+});  
+document.addEventListener("keydown",e=>{  
+ if(e.key==="Escape"){  
+  closeProductModal();  
+  closeHistoryModal();  
+ }  
+});  
+
+(function startWebsite(){
+    const c = getCustomerCredentials();
+
+    if(c.historyPin)
+        byId("saved-pin").textContent = c.historyPin;
+
+    loadProducts();
+    startCatalogStatusSync();
+    restorePendingPurchase();
+    extraCatalogReadyPromise = extraLoadProducts();
+    extraRestorePending();
+
+    // ពិនិត្យសំណើកែព័ត៌មានរបស់អតិថិជនដោយស្វ័យប្រវត្តិ
+    Promise.resolve(extraCatalogReadyPromise).finally(() => {
+        startCorrectionPolling();
+        startCompletionPolling();
+    });
+
+    // ផ្ទុក EVENT និងចាប់ផ្ដើមរាប់ម៉ោង
+    loadSnvEvents();
+})();
+
+// ===== SNV EVENT COUNTDOWN =====
+
+let snvEventTimers = [];
+
+
+async function loadSnvEvents() {
+    try {
+        const { data, error } =
+            await supabaseClient.functions.invoke(
+                "snv-event-read",
+                { body: {} }
+            );
+
+        if (error) throw error;
+
+        const events = data?.events || [];
+
+        console.log("SNV EVENT DATA:", data);
+        console.log("SNV EVENT LIST:", events);
+
+        // បញ្ឈប់ម៉ោងចាស់
+        for (let i = 1; i <= 2; i++) {
+            if (snvEventTimers[i]) {
+                clearInterval(snvEventTimers[i]);
+                snvEventTimers[i] = null;
+            }
+        }
+
+        snvVisibleEventCategories = new Set();
+
+        // ពិនិត្យ EVENT ដែលសកម្ម
+        events.forEach(ev => {
+            const start = Date.parse(ev.starts_at);
+            const end = Date.parse(ev.ends_at);
+
+            if (
+                String(ev.is_active).toLowerCase() === "true" &&
+                Number.isFinite(start) &&
+                Number.isFinite(end) &&
+                end > start
+            ) {
+                snvVisibleEventCategories.add(ev.event_code);
+            }
+        });
+if (snvVisibleEventCategories.has("EVENT_1")) {
+    extraActiveCategory = "EVENT_1";
+} else if (snvVisibleEventCategories.has("EVENT_2")) {
+    extraActiveCategory = "EVENT_2";
+} else {
+    extraActiveCategory = "RECOMMENDED";
+}
+        // បង្កើតប៊ូតុង EVENT
+        extraRenderCategories();
+
+        // ចាប់ផ្ដើមម៉ោង EVENT
+        events.forEach(ev => {
+            const index =
+                ev.event_code === "EVENT_1" ? 1 :
+                ev.event_code === "EVENT_2" ? 2 : 0;
+
+            if (!index) return;
+
+            if (!snvVisibleEventCategories.has(ev.event_code)) {
+                return;
+            }
+
+            const start = Date.parse(ev.starts_at);
+            const end = Date.parse(ev.ends_at);
+
+            function updateTimer() {
+                const timer = byId(
+                    "snv-event-" + index + "-timer"
+                );
+
+                if (!timer) return;
+
+                const current = Date.now();
+
+                if (current < start) {
+                    timer.textContent =
+                        "ចាប់ផ្តើមក្នុង " +
+                        formatEventTime(start - current);
+                } else if (current < end) {
+                    timer.textContent =
+                        "នៅសល់ " +
+                        formatEventTime(end - current);
+                } else {
+                    timer.textContent = "EVENT បានបញ្ចប់";
+
+                    if (snvEventTimers[index]) {
+                        clearInterval(snvEventTimers[index]);
+                        snvEventTimers[index] = null;
+                    }
+                }
+            }
+
+            updateTimer();
+            snvEventTimers[index] =
+                setInterval(updateTimer, 1000);
+        });
+
+        // ប្រសិនបើ EVENT ដែលកំពុងជ្រើសរើសត្រូវបានបិទ
+        if (
+            extraActiveCategory === "EVENT_1" ||
+            extraActiveCategory === "EVENT_2"
+        ) {
+            if (!snvVisibleEventCategories.has(extraActiveCategory)) {
+                extraActiveCategory = "RECOMMENDED";
+            }
+        }
+
+        extraRenderCategories();
+        extraRenderProducts();
+
+    } catch (err) {
+        console.error("SNV EVENT ERROR:", err);
+
+        snvVisibleEventCategories.clear();
+
+        for (let i = 1; i <= 2; i++) {
+            if (snvEventTimers[i]) {
+                clearInterval(snvEventTimers[i]);
+                snvEventTimers[i] = null;
+            }
+        }
+
+        if (
+            extraActiveCategory === "EVENT_1" ||
+            extraActiveCategory === "EVENT_2"
+        ) {
+            extraActiveCategory = "RECOMMENDED";
+        }
+
+        extraRenderCategories();
+        extraRenderProducts();
+    }
+}
+
+
+function formatEventTime(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+
+    return days + "ថ្ងៃ " +
+           String(hours).padStart(2, "0") + ":" +
+           String(minutes).padStart(2, "0") + ":" +
+           String(seconds).padStart(2, "0");
+}
+
+
+
+
+
+</script>
+
+<div id="snv-paid-counter" aria-label="ចំនួនការទិញបានបង់ប្រាក់ជោគជ័យ និងការប្រើប្រាស់ Bakong">
+    <span aria-hidden="true">🛒</span>
+    <span id="snv-paid-counter-number">...</span>
+    <span aria-hidden="true" style="opacity:.65">|</span>
+    <span aria-hidden="true">🏦</span>
+    <span id="snv-bakong-quota-number" title="ការប្រើប្រាស់ Bakong ក្នុង 24 ម៉ោង">...</span>
+</div>
+
+<div id="snv-telegram-float">
+
+    <div id="snv-telegram-menu">
+
+        <a href="https://t.me/SNV_THESPIKE"
+           target="_blank"
+           rel="noopener"
+           data-label="ក្រុមសហគមន៍">
+            <img src="telegram-logo.png" alt="Telegram Group">
+        </a>
+
+        <a href="https://t.me/sokenav04"
+           target="_blank"
+           rel="noopener"
+           data-label="Telegram ផ្ទាល់ខ្លួន">
+            <img src="telegram-logo.png" alt="Personal Telegram">
+        </a>
+
+    </div>
+
+    <button id="snv-telegram-main" type="button">
+        <img src="telegram-logo.png" alt="Telegram">
+    </button>
+
 </div>
 
 <script>
-function openRobuxTerms(){
-  document.getElementById("robuxTermsOverlay").style.display="flex";
-}
+document.addEventListener("DOMContentLoaded", function () {
+    const mainButton = document.getElementById("snv-telegram-main");
+    const menu = document.getElementById("snv-telegram-menu");
 
-function closeRobuxTerms(){
-  document.getElementById("robuxTermsOverlay").style.display="none";
-}
-
-function acceptRobuxTerms(){
-  window.location.href="./robox.html";
-}
-
-document.getElementById("robuxTermsOverlay").addEventListener("click",function(event){
-  if(event.target===this)closeRobuxTerms();
+    if (mainButton && menu) {
+        mainButton.addEventListener("click", function () {
+            menu.classList.toggle("show");
+        });
+    }
 });
+</script>
 
-/* FOX WALLET BALANCE */
-const FOX_BALANCE_URL =
-  "https://ckqfewtvpirmxcanmyiu.supabase.co/functions/v1/fox-games?action=balance";
 
-/* ដាក់ Supabase Publishable Key របស់អ្នកនៅទីនេះ */
-const SUPABASE_PUBLISHABLE_KEY = "https://nsok4575-a11y.github.io/SNV-TUP-UP/";
+<script>
+// SNV Bakong quota monitor + public website maintenance gate.
+(function snvBakongQuotaMonitor() {
+    const quotaEl = document.getElementById("snv-bakong-quota-number");
+    const maintenanceEl = document.getElementById("snv-maintenance-screen");
+    const retryEl = document.getElementById("snv-maintenance-retry");
+    const countdownEl = document.getElementById("snv-maintenance-countdown");
+    const reopenTimeEl = document.getElementById("snv-maintenance-reopen-time");
+    if (!maintenanceEl) return;
 
-async function loadFoxBalance(){
-  const balanceElement=document.getElementById("foxBalance");
-  const sticker=document.getElementById("foxSticker");
+    let requestRunning = false;
+    let refreshQueued = false;
+    let countdownTimer = null;
+    let reopenAtMs = null;
+    let countdownExpired = false;
 
-  if(!SUPABASE_PUBLISHABLE_KEY ||
-     SUPABASE_PUBLISHABLE_KEY.includes("PASTE_YOUR")){
-    balanceElement.textContent="$--";
-    return;
-  }
+    function formatCountdown(totalSeconds) {
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return String(hours).padStart(2, "0") + ":" +
+            String(minutes).padStart(2, "0") + ":" +
+            String(seconds).padStart(2, "0");
+    }
 
-  try{
-    const response=await fetch(FOX_BALANCE_URL,{
-      method:"GET",
-      headers:{
-        "apikey":SUPABASE_PUBLISHABLE_KEY
-      },
-      cache:"no-store"
+    function stopCountdown() {
+        if (countdownTimer !== null) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+        }
+        reopenAtMs = null;
+        countdownExpired = false;
+    }
+
+    function tickCountdown() {
+        if (!countdownEl || !reopenAtMs) return;
+
+        const secondsLeft = Math.max(
+            0,
+            Math.ceil((reopenAtMs - Date.now()) / 1000)
+        );
+        countdownEl.textContent = formatCountdown(secondsLeft);
+
+        if (secondsLeft === 0 && !countdownExpired) {
+            countdownExpired = true;
+            // Recheck the real quota; never reopen based on the timer alone.
+            refresh();
+        }
+    }
+
+    function startCountdown(retryAt) {
+        const timestamp = retryAt ? new Date(retryAt).getTime() : NaN;
+
+        if (!Number.isFinite(timestamp)) {
+            stopCountdown();
+            if (countdownEl) countdownEl.textContent = "--:--:--";
+            if (reopenTimeEl) {
+                reopenTimeEl.textContent =
+                    "ប្រព័ន្ធនឹងពិនិត្យស្ថានភាពឡើងវិញដោយស្វ័យប្រវត្តិ។";
+            }
+            return;
+        }
+
+        if (reopenAtMs !== timestamp) {
+            stopCountdown();
+            reopenAtMs = timestamp;
+            countdownExpired = false;
+            if (reopenTimeEl) {
+                reopenTimeEl.textContent =
+                    "ម៉ោងបើកវិញប្រហែល៖ " +
+                    new Date(timestamp).toLocaleString("km-KH", {
+                        timeZone: "Asia/Phnom_Penh"
+                    });
+            }
+            tickCountdown();
+            countdownTimer = setInterval(tickCountdown, 1000);
+        }
+    }
+
+    function setMaintenance(enabled, retryAt) {
+        maintenanceEl.style.display = enabled ? "flex" : "none";
+
+        const main = document.querySelector("body > main.container");
+        const counter = document.getElementById("snv-paid-counter");
+        const telegram = document.getElementById("snv-telegram-float");
+
+        if (main) main.style.display = enabled ? "none" : "";
+        if (counter) counter.style.display = enabled ? "none" : "inline-flex";
+        if (telegram) telegram.style.display = enabled ? "none" : "";
+
+        if (enabled) {
+            startCountdown(retryAt);
+        } else {
+            stopCountdown();
+            if (countdownEl) countdownEl.textContent = "--:--:--";
+            if (reopenTimeEl) reopenTimeEl.textContent = "";
+        }
+    }
+
+    async function refresh() {
+        if (!window.supabase || !window.supabase.createClient) return;
+        if (requestRunning) {
+            refreshQueued = true;
+            return;
+        }
+
+        requestRunning = true;
+        try {
+            const { data, error } = await supabaseClient.functions.invoke(
+                "snv-bakong-quota-status",
+                { body: {} }
+            );
+            if (error) throw error;
+
+            const status = data && (data.data || data);
+            if (!status || typeof status.remaining !== "number") {
+                throw new Error("Invalid Bakong quota status response");
+            }
+
+            if (quotaEl) {
+                quotaEl.textContent = status.used + "/" + status.limit;
+                quotaEl.title = "Bakong: បានប្រើ " + status.used +
+                    " ក្នុង " + status.limit + " ដង / 24 ម៉ោង";
+            }
+
+            const closed = status.storefront_closed === true ||
+                status.maintenance_mode === true ||
+                status.remaining <= 0;
+
+            setMaintenance(closed, status.reopen_at || status.retry_at || null);
+        } catch (error) {
+            console.warn("SNV Bakong quota status:", error);
+            if (quotaEl) quotaEl.textContent = "—";
+        } finally {
+            requestRunning = false;
+            if (refreshQueued) {
+                refreshQueued = false;
+                refresh();
+            }
+        }
+    }
+
+    window.addEventListener("snv:bakong-quota-changed", refresh);
+
+    document.addEventListener("DOMContentLoaded", function () {
+        setMaintenance(false, null);
+        refresh();
+        setInterval(refresh, 20000);
     });
+})();
+</script>
 
-    const result=await response.json();
+<script>
+// បង្ហាញចំនួនការទិញដែលបានផ្ទៀងផ្ទាត់ថាបង់ប្រាក់ជោគជ័យ
+async function snvRefreshPaidPurchaseCounter() {
+    const numberEl = document.getElementById("snv-paid-counter-number");
+    if (!numberEl || !window.supabase || !window.supabase.createClient) return;
 
-    if(!response.ok || result.success!==true){
-      throw new Error("Balance request failed");
+    try {
+        const { data, error } = await supabaseClient.rpc("snv_paid_purchase_count");
+        if (error) throw error;
+
+        const total = Number(data);
+        if (!Number.isFinite(total) || total < 0) throw new Error("Invalid purchase count");
+
+        numberEl.textContent = total.toLocaleString();
+    } catch (error) {
+        console.warn("SNV paid purchase counter:", error);
+        numberEl.textContent = "—";
     }
-
-    const balance=Number(result.balance);
-
-    if(!Number.isFinite(balance)){
-      throw new Error("Invalid balance");
-    }
-
-    balanceElement.textContent="$"+balance.toFixed(2);
-
-    sticker.classList.toggle("low",balance<5);
-
-  }catch(error){
-    balanceElement.textContent="$--";
-    sticker.classList.remove("low");
-  }
 }
 
-/* Check immediately and every 60 seconds */
-loadFoxBalance();
-setInterval(loadFoxBalance,60000);
+document.addEventListener("DOMContentLoaded", function () {
+    snvRefreshPaidPurchaseCounter();
+    setInterval(snvRefreshPaidPurchaseCounter, 30000);
+});
 </script>
 
 </body>
