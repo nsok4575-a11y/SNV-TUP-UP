@@ -32,6 +32,7 @@ let extraCountdownTimer = null;
 
 let extraChecking = false;
 let extraPaid = false;
+let extraManualCheckAttempted = false;
 let extraCreating = false;
 let extraVerifyStarted = 0;
   function byId(id){return document.getElementById(id)}
@@ -381,12 +382,13 @@ function extraStartCountdown(){
             String(sec % 60).padStart(2,"0");
 
         if(sec <= 0){
+            byId("extra-manual-check-button").style.display="none";
             if(extraCountdownTimer){
                 clearInterval(extraCountdownTimer);
                 extraCountdownTimer=null;
             }
 
-            byId("extra-qr-area").style.display="none";
+            byId("extra-manual-check-button").style.display="none";
             byId("extra-order-status").textContent="កំពុងផ្ទៀងផ្ទាត់...";
             byId("extra-countdown").textContent="ផុតកំណត់";
             byId("extra-payment-note").textContent=
@@ -402,14 +404,19 @@ function extraStartCountdown(){
     }
 }
 
-async function extraVerify(){
-    if(!extraPurchaseId || extraChecking || extraPaid){
-        return null;
-    }
+async function extraVerify(manual=false){
+    if(!extraPurchaseId || extraChecking || extraPaid){ return null; }
 
     const expiryMs=extraExpiry ? new Date(extraExpiry).getTime() : NaN;
-    // មិនអនុញ្ញាតឱ្យហៅ Verify មុន QR ផុតកំណត់ទេ។
-    if(!Number.isFinite(expiryMs) || Date.now()<expiryMs){
+    if(!Number.isFinite(expiryMs)) return null;
+    if(manual){
+        if(Date.now()>=expiryMs || extraManualCheckAttempted) return null;
+        extraManualCheckAttempted=true;
+        const savedManual=extraGetPending();
+        if(savedManual?.purchaseId===extraPurchaseId){savedManual.manualCheckAttempted=true;extraSavePending(savedManual);}
+        const btn=byId("extra-manual-check-button");
+        if(btn){btn.disabled=true;btn.style.display="none";}
+    }else if(Date.now()<expiryMs){
         return null;
     }
 
@@ -418,7 +425,7 @@ async function extraVerify(){
     try{
         const {data,error}=await supabaseClient.functions.invoke(
             "snv-extra-verify",
-            {body:{purchase_id:extraPurchaseId}}
+            {body:{purchase_id:extraPurchaseId,manual_check:manual}}
         );
 
         // This verification uses Bakong; refresh the visible quota immediately.
@@ -430,6 +437,7 @@ async function extraVerify(){
 
         if(data?.success && data?.paid===true && data?.payment_status==="paid"){
             extraPaid=true;
+            byId("extra-manual-check-button").style.display="none";
             extraStopTimers();
 
             byId("extra-order-status").textContent="PAID ✓";
@@ -448,6 +456,17 @@ async function extraVerify(){
             }
 
             extraMsg("ការទូទាត់ជោគជ័យ!","success");
+            return data;
+        }
+
+        if(manual && data?.success===true && data?.paid===false){
+            byId("extra-order-status").textContent="awaiting_payment";
+            byId("extra-payment-note").textContent="មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
+            return data;
+        }
+
+        if(manual && data?.error){
+            byId("extra-payment-note").textContent="មិនអាចពិនិត្យការទូទាត់បានទេ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត។ សូមរង់ចាំការផ្ទៀងផ្ទាត់ចុងក្រោយនៅពេលផុតកំណត់។";
             return data;
         }
 
@@ -494,16 +513,26 @@ async function extraVerify(){
 
     }catch(e){
         console.warn("Extra payment verification:",e);
-        byId("extra-order-status").textContent="ត្រូវការជំនួយ";
-        byId("extra-qr-area").style.display="none";
-        byId("extra-countdown").textContent="ផុតកំណត់";
-        byId("extra-payment-note").textContent=
-            "ការផ្ទៀងផ្ទាត់ចុងក្រោយមិនអាចបញ្ចប់បាន។ ប្រព័ន្ធនឹងមិនហៅ Bakong ម្តងទៀតដោយស្វ័យប្រវត្តិទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រង។";
+        if(manual){
+            byId("extra-payment-note").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
+        }else{
+            byId("extra-order-status").textContent="ត្រូវការជំនួយ";
+            byId("extra-qr-area").style.display="none";
+            byId("extra-countdown").textContent="ផុតកំណត់";
+            byId("extra-payment-note").textContent="ការផ្ទៀងផ្ទាត់ចុងក្រោយមិនអាចបញ្ចប់បាន។ ប្រព័ន្ធនឹងមិនហៅ Bakong ម្តងទៀតដោយស្វ័យប្រវត្តិទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រង។";
+        }
         return null;
 
     }finally{
         extraChecking=false;
     }
+}
+
+async function extraManualCheck(){
+    if(extraManualCheckAttempted || !extraPurchaseId || extraChecking || extraPaid) return;
+    const btn=byId("extra-manual-check-button");
+    if(btn){btn.disabled=true;btn.style.display="none";}
+    await extraVerify(true);
 }
 
 function extraScheduleVerify(){
@@ -541,6 +570,10 @@ function extraStartVerify(id,expiry){
     extraPurchaseId = id;
     extraExpiry = expiry;
     extraPaid = false;
+    const pending=extraGetPending();
+    extraManualCheckAttempted=!!(pending && pending.purchaseId===id && pending.manualCheckAttempted===true);
+    const manualBtn=byId("extra-manual-check-button");
+    if(manualBtn){manualBtn.disabled=extraManualCheckAttempted;manualBtn.style.display=extraManualCheckAttempted?"none":"block";}
 
     byId("extra-done-button").style.display = "none";
 
@@ -755,6 +788,9 @@ function extraRestorePending(){
     extraPurchaseId=p.purchaseId;
     extraExpiry=p.expiresAt;
     extraPaid=p.status==="paid";
+    extraManualCheckAttempted=p.manualCheckAttempted===true;
+    const manualBtn=byId("extra-manual-check-button");
+    if(manualBtn){manualBtn.disabled=extraManualCheckAttempted;manualBtn.style.display=(!extraPaid && p.status!=="expired" && !extraManualCheckAttempted && Date.now()<new Date(extraExpiry).getTime())?"block":"none";}
 
     byId("extra-done-button").style.display=extraPaid?"block":"none";
     byId("extra-payment-box").style.display="block";
@@ -1858,7 +1894,8 @@ body.extra-payment-open{
    <div class="qr-label">SCAN TO PAY - KHQR</div>  
   </div>  
   <div class="countdown">ពេលវេលា៖ <span id="extra-countdown">02:30</span></div>  
-  <p class="payment-note" id="extra-payment-note">សូមស្កេន KHQR ដើម្បីទូទាត់។</p>  
+  <p class="payment-note" id="extra-payment-note">សូមស្កេន KHQR ដើម្បីទូទាត់។</p>
+  <button type="button" id="extra-manual-check-button" onclick="extraManualCheck()" style="display:none;width:100%;padding:12px;margin:8px 0;background:#2563eb;color:white;border:0;border-radius:9px;font-weight:bold;">ពិនិត្យការទូទាត់ឥឡូវនេះ (១ ដង)</button>  
   <div id="extra-game-info" class="history-note"></div>  
   <button type="button" id="extra-done-button" class="extra-done-button">រួចរាល់</button>  
  </section>  
@@ -2128,7 +2165,8 @@ const DEVICE_SECRET_KEY="snv_device_secret_v1",HISTORY_PIN_KEY="snv_history_pin_
   
 let countdownInterval=null,verifyTimeout=null;  
 let currentPurchaseId=null,serverExpiresAt=null,isCheckingPayment=false,paymentFinished=false,isCreatingPayment=false;
-let verificationAttempted=false;  
+let verificationAttempted=false;
+let manualCheckAttempted=false;  
 let selectedProduct=null,selectedImages=[],selectedImageIndex=0,slideshowTimers=[];  
   
 function showMessage(text,type){  
@@ -2786,9 +2824,10 @@ function startCountdown(){
 
         if(r <= 0){
             stopCountdown();
-
+            byId("manual-check-button").style.display="none";
             if(!paymentFinished){
-                showPaymentExpired();
+                el.textContent="ផុតកំណត់";
+                byId("payment-instruction").textContent="QR បានផុតកំណត់។ ប្រព័ន្ធកំពុងផ្ទៀងផ្ទាត់ការទូទាត់ចុងក្រោយតែមួយលើក...";
             }
         }
     }
@@ -2958,13 +2997,21 @@ function showPaymentExpired(){
  * false = Server បញ្ជាក់ច្បាស់ថាមិនទាន់បង់
  * null  = មិនអាចដឹងលទ្ធផល ឬមានកំហុស
  */
-async function verifyPayment(){
-    if(!currentPurchaseId || isCheckingPayment || paymentFinished){
-        return null;
-    }
+async function verifyPayment(manual=false){
+    if(!currentPurchaseId || isCheckingPayment || paymentFinished) return null;
 
     const expiryTime = serverExpiresAt ? new Date(serverExpiresAt).getTime() : NaN;
-    if(!Number.isFinite(expiryTime) || Date.now() >= expiryTime){
+    if(!Number.isFinite(expiryTime)) return null;
+    const pendingForProvider = getPendingPurchase();
+    const provider = pendingForProvider?.provider === "aba" ? "aba" : "bakong";
+    if(manual){
+        if(provider!=="bakong" || Date.now()>=expiryTime || manualCheckAttempted) return null;
+        manualCheckAttempted=true;
+        const savedManual=getPendingPurchase();
+        if(savedManual?.purchaseId===currentPurchaseId){savedManual.manualCheckAttempted=true;savePendingPurchase(savedManual);}
+        const btn=byId("manual-check-button");
+        if(btn){btn.disabled=true;btn.style.display="none";}
+    }else if(Date.now()<expiryTime){
         return null;
     }
 
@@ -2977,11 +3024,6 @@ async function verifyPayment(){
             return null;
         }
 
-        const pendingForProvider = getPendingPurchase();
-        const provider = pendingForProvider?.provider === "aba"
-            ? "aba"
-            : "bakong";
-
         const verifyFunction = provider === "aba"
             ? "snv-verify-aba"
             : "snv-verify-payment";
@@ -2992,7 +3034,8 @@ async function verifyPayment(){
                 body: {
                     purchase_id: currentPurchaseId,
                     device_secret: c.deviceSecret,
-                    history_pin: c.historyPin
+                    history_pin: c.historyPin,
+                    manual_check: manual
                 }
             }
         );
@@ -3004,6 +3047,7 @@ async function verifyPayment(){
 
        if(error){
     console.error("VERIFY PAYMENT ERROR:", error);
+    if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
 
     if(error.context){
         try{
@@ -3019,6 +3063,7 @@ async function verifyPayment(){
 
         if(data && data.success === true && data.paid === true &&
            (data.status === "paid" || data.payment_status === "paid")){
+            byId("manual-check-button").style.display="none";
             await showPaymentSuccess(data);
             return true;
         }
@@ -3026,6 +3071,17 @@ async function verifyPayment(){
         const status = data?.payment_status || data?.status || "";
         const released = data?.reservation_released === true;
         const pending = getPendingPurchase();
+
+        if(manual && data && data.success===true && data.paid===false){
+            const pendingNow=getPendingPurchase();
+            if(pendingNow && pendingNow.purchaseId===currentPurchaseId){
+                pendingNow.manualCheckAttempted=true;
+                savePendingPurchase(pendingNow);
+            }
+            byId("order-status").textContent="awaiting_payment";
+            byId("payment-instruction").textContent="មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
+            return false;
+        }
 
         if(data && data.success === true && data.paid === false){
             if(pending && pending.purchaseId === currentPurchaseId){
@@ -3055,6 +3111,7 @@ async function verifyPayment(){
 
     }catch(e){
         console.error(e);
+        if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
         return null;
 
     }finally{
@@ -3062,6 +3119,15 @@ async function verifyPayment(){
     }
 }
 
+
+async function manualCheckPayment(){
+    if(manualCheckAttempted || !currentPurchaseId || isCheckingPayment || paymentFinished) return;
+    const p=getPendingPurchase();
+    if(p?.provider==="aba") return;
+    const btn=byId("manual-check-button");
+    if(btn){btn.disabled=true;btn.style.display="none";}
+    await verifyPayment(true);
+}
 
 function finishExpiredPurchase(serverConfirmed){
     if(paymentFinished || serverConfirmed !== true) return;
@@ -3121,9 +3187,8 @@ function scheduleNextVerification(){
         ? new Date(serverExpiresAt).getTime()
         : NaN;
 
-    if(!Number.isFinite(expiryTime) || Date.now() >= expiryTime){
+    if(!Number.isFinite(expiryTime)){
         stopVerification();
-        showPaymentExpired();
         return;
     }
 
@@ -3134,9 +3199,8 @@ function scheduleNextVerification(){
         return;
     }
 
-    // ផ្ទៀងផ្ទាត់តែម្តង នៅពេលនៅសល់ ៦០ វិនាទីមុន QR ផុតកំណត់។
-    const verifyAt = expiryTime - 60000;
-    const delay = Math.max(0, verifyAt - Date.now());
+    // ផ្ទៀងផ្ទាត់ចុងក្រោយតែម្តង នៅពេល QR ផុតកំណត់ពិតប្រាកដ។
+    const delay = Math.max(0, expiryTime - Date.now());
 
     verifyTimeout = setTimeout(async () => {
         verifyTimeout = null;
@@ -3147,9 +3211,8 @@ function scheduleNextVerification(){
             ? new Date(serverExpiresAt).getTime()
             : NaN;
 
-        if(!Number.isFinite(currentExpiry) || Date.now() >= currentExpiry){
-            stopVerification();
-            showPaymentExpired();
+        if(!Number.isFinite(currentExpiry) || Date.now() < currentExpiry){
+            scheduleNextVerification();
             return;
         }
 
@@ -3174,12 +3237,17 @@ function startPaymentVerification(id, expiry){
 
     paymentFinished = false;
     isCheckingPayment = false;
+    const savedManual=getPendingPurchase();
+    manualCheckAttempted=!!(savedManual && savedManual.purchaseId===id && savedManual.manualCheckAttempted===true);
+    const manualBtn=byId("manual-check-button");
+    const isBakong=savedManual?.provider!=="aba";
+    if(manualBtn){manualBtn.disabled=manualCheckAttempted;manualBtn.style.display=(isBakong && !manualCheckAttempted)?"block":"none";}
 
     const expiryTime = serverExpiresAt
         ? new Date(serverExpiresAt).getTime()
         : NaN;
 
-    if(!Number.isFinite(expiryTime) || Date.now() >= expiryTime){
+    if(!Number.isFinite(expiryTime)){
         showPaymentExpired();
         return;
     }
@@ -3221,6 +3289,9 @@ async function restorePendingPurchase(){
 
     byId("qr-area").style.display = "none";
     byId("order-box").style.display = "block";
+    manualCheckAttempted=p.manualCheckAttempted===true;
+    const restoreManualBtn=byId("manual-check-button");
+    if(restoreManualBtn){restoreManualBtn.disabled=manualCheckAttempted;restoreManualBtn.style.display=(p.provider!=="aba" && !manualCheckAttempted && p.status!=="paid" && p.status!=="expired" && Date.now()<new Date(serverExpiresAt).getTime())?"block":"none";}
 
     if(p.status === "paid"){
         paymentFinished = true;
@@ -3238,16 +3309,12 @@ async function restorePendingPurchase(){
         ? new Date(p.expiresAt).getTime()
         : NaN;
 
-    if(!Number.isFinite(expiryTime) || Date.now() >= expiryTime){
+    if(!Number.isFinite(expiryTime)){
         showPaymentExpired();
-
-        byId("payment-instruction").textContent =
-            "QR បានផុតកំណត់។ ការផ្ទៀងផ្ទាត់ស្វ័យប្រវត្តិត្រូវបានបញ្ឈប់។ អ្នកអាចបង្កើត KHQR ថ្មីបាន។";
-
         return;
     }
 
-    byId("countdown").textContent = "កំពុងរាប់ថយក្រោយ";
+    byId("countdown").textContent = Date.now()>=expiryTime ? "ផុតកំណត់" : "កំពុងរាប់ថយក្រោយ";
 
     byId("payment-instruction").textContent =
         "បានស្ដារលេខបញ្ជាទិញ។ ប្រព័ន្ធកំពុងពិនិត្យការទូទាត់។";
@@ -3427,7 +3494,7 @@ async function createPayment(productId, button, product){
 
         byId("payment-instruction").textContent =
             (provider === "aba" ? "ABA KHQR៖ " : "Bakong KHQR៖ ") +
-            "សូមស្កេន QR។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់តែម្តង នៅពេលនៅសល់ ១ នាទីមុន QR ផុតកំណត់។";
+            "សូមស្កេន QR។ អ្នកអាចពិនិត្យការទូទាត់ដោយដៃបាន ១ ដង ហើយប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ចុងក្រោយនៅពេល QR ផុតកំណត់។";
 
         displayPaymentQR(pay, provider);
 
