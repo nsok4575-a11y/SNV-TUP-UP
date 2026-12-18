@@ -3374,20 +3374,8 @@ async function createPayment(productId, button, product){
 
     if(isCreatingPayment) return;
 
-    const old = getPendingPurchase();
-
-    // Keep the old purchase tracked until the server confirms PAID.
-    // Do not overwrite its local tracking record after QR expiry.
-    if(old && old.purchaseId && old.status !== "paid"){
-        showMessage(
-            "អ្នកមានការបញ្ជាទិញចាស់កំពុងរង់ចាំការផ្ទៀងផ្ទាត់។ សូមរង់ចាំលទ្ធផល មុនបង្កើតការបញ្ជាទិញថ្មី។",
-            "error"
-        );
-        closeProductModal();
-        byId("order-box").style.display = "block";
-        byId("order-box").scrollIntoView({behavior:"smooth"});
-        return;
-    }
+    // អនុញ្ញាតឱ្យបង្កើតការបញ្ជាទិញថ្មី ទោះមានការបញ្ជាទិញចាស់ក៏ដោយ។
+    // កុំរារាំងការទិញថ្មីដោយសារ local pending purchase។
 
     isCreatingPayment = true;
     clearMessage();
