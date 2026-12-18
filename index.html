@@ -573,7 +573,11 @@ function extraStartVerify(id,expiry){
     const pending=extraGetPending();
     extraManualCheckAttempted=!!(pending && pending.purchaseId===id && pending.manualCheckAttempted===true);
     const manualBtn=byId("extra-manual-check-button");
-    if(manualBtn){manualBtn.disabled=extraManualCheckAttempted;manualBtn.style.display=extraManualCheckAttempted?"none":"block";}
+    const canManualCheck = !extraManualCheckAttempted && Date.now() < new Date(expiry).getTime();
+    if(manualBtn){
+        manualBtn.disabled=!canManualCheck;
+        manualBtn.style.display=canManualCheck?"block":"none";
+    }
 
     byId("extra-done-button").style.display = "none";
 
@@ -761,8 +765,17 @@ game_reference_code:securityCode,
             currency:p.currency||"USD",
             expiresAt:expiry,
             status:"awaiting_payment",
-            verificationAttempted:false
+            verificationAttempted:false,
+            manualCheckAttempted:false
         });
+
+        // បង្ហាញប៊ូតុងពិនិត្យបង់ប្រាក់សម្រាប់ KHQR ថ្មីរបស់ Account Sale។
+        extraManualCheckAttempted=false;
+        const newManualBtn=byId("extra-manual-check-button");
+        if(newManualBtn){
+            newManualBtn.disabled=false;
+            newManualBtn.style.display="block";
+        }
 
         extraStartVerify(p.id,expiry);
         byId("extra-payment-box").scrollIntoView({behavior:"smooth"});
@@ -1936,7 +1949,7 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
    <div class="qr-label">SCAN TO PAY - KHQR</div>  
   </div>  
   <div class="countdown">ពេលវេលា៖ <span id="extra-countdown">02:30</span></div>
-  <button type="button" id="extra-manual-check-button" onclick="extraManualCheck()" style="display:none;width:100%;padding:12px;margin:12px 0;background:#2563eb;color:white;border:0;border-radius:9px;font-weight:bold;font-size:16px;">បញ្ជាក់បង់ប្រាក់</button>
+  <button type="button" id="extra-manual-check-button" onclick="extraManualCheck()" style="display:block;width:100%;min-height:46px;padding:12px;margin:12px 0;background:#2563eb;color:white;border:0;border-radius:9px;font-weight:bold;font-size:16px;cursor:pointer;">បញ្ជាក់បង់ប្រាក់</button>
   <p class="payment-note" id="extra-payment-note">សូមស្កេន KHQR ដើម្បីទូទាត់។</p>  
   <div id="extra-game-info" class="history-note"></div>  
   <button type="button" id="extra-done-button" class="extra-done-button">រួចរាល់</button>  
@@ -2035,8 +2048,9 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
   <div id="qrcode"></div>  
   <div class="qr-label">SCAN TO PAY - KHQR</div>  
  </div>  
- <div class="countdown">ម៉ោងបង្ហាញ៖ <span id="countdown">01:30</span></div>  
- <p class="payment-note" id="payment-instruction">សូមបើកកម្មវិធីធនាគារដែលគាំទ្រ KHQR ហើយស្កេន QR ខាងលើ។</p>  
+<div class="countdown">ម៉ោងបង្ហាញ៖ <span id="countdown">01:30</span></div>
+<button type="button" id="manual-check-button" onclick="manualCheckPayment()" style="display:none;width:100%;min-height:46px;padding:12px;margin:12px 0;background:#2563eb;color:white;border:0;border-radius:9px;font-weight:bold;font-size:16px;cursor:pointer;">បញ្ជាក់បង់ប្រាក់</button>
+<p class="payment-note" id="payment-instruction">សូមបើកកម្មវិធីធនាគារដែលគាំទ្រ KHQR ហើយស្កេន QR ខាងលើ។</p>
 </section>  <section id="delivery-box" class="delivery-box">  
  <h3>ការទូទាត់ជោគជ័យ ✓</h3>  
  <p style="text-align:center;color:#d2ffeb">ព័ត៌មានកញ្ចប់របស់អ្នក</p>  
@@ -3264,9 +3278,15 @@ function startPaymentVerification(id, expiry){
     );
 
     const manualBtn = byId("manual-check-button");
+    const pendingForManualButton = getPendingPurchase();
+    const canShowManualButton =
+        pendingForManualButton?.purchaseId === id &&
+        pendingForManualButton?.provider !== "aba" &&
+        !manualCheckAttempted &&
+        Date.now() < new Date(serverExpiresAt).getTime();
     if(manualBtn){
-        manualBtn.disabled = true;
-        manualBtn.style.display = "none";
+        manualBtn.disabled = !canShowManualButton;
+        manualBtn.style.display = canShowManualButton ? "block" : "none";
     }
 
     const expiryTime = serverExpiresAt
@@ -3527,7 +3547,8 @@ async function createPayment(productId, button, product){
             status: "awaiting_payment",
             lastVerifyResult: null,
             lastVerifyAt: null,
-            verificationAttempted: false
+            verificationAttempted: false,
+            manualCheckAttempted: false
         });
 
         byId("order-box").style.display = "block";
