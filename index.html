@@ -3020,16 +3020,16 @@ async function showPaymentSuccess(result){
 function showPaymentExpired(){
     if(paymentFinished) return;
 
-    // QR must disappear after expiry, but payment verification must continue.
+    // Hide the expired QR. The scheduled final verification runs only once.
     stopCountdown();
 
-    byId("order-status").textContent = "QR EXPIRED — CHECKING PAYMENT";
+    byId("order-status").textContent = "QR EXPIRED — FINAL PAYMENT CHECK";
     byId("order-status").style.color = "#ff8d8d";
     byId("qr-area").style.display = "none";
     byId("manual-check-button").style.display = "none";
     byId("countdown").textContent = "ផុតកំណត់";
     byId("payment-instruction").textContent =
-        "QR បានផុតកំណត់។ រូប QR ត្រូវបានលាក់ ហើយប្រព័ន្ធកំពុងបន្តផ្ទៀងផ្ទាត់ការទូទាត់តាម Bakong រៀងរាល់ ៦០ វិនាទី។";
+        "QR បានផុតកំណត់។ រូប QR ត្រូវបានលាក់ ហើយប្រព័ន្ធកំពុងពិនិត្យការទូទាត់ចុងក្រោយម្តង។";
 }
 
 /*
@@ -3108,7 +3108,11 @@ async function verifyPayment(manual=false){
         }
 
         const status = data?.payment_status || data?.status || "";
-        const released = data?.reservation_released === true;
+        // Backend currently returns reservationReleased (camelCase).
+        // Accept both names for compatibility with older responses.
+        const released =
+            data?.reservationReleased === true ||
+            data?.reservation_released === true;
         const pending = getPendingPurchase();
 
         if(manual && data && data.success===true && data.paid===false){
@@ -3211,11 +3215,11 @@ function closeOrderPanel(){
 
     if(!Number.isFinite(expiryTime)) return;
 
-    const now = Date.now();
-    // First automatic check occurs exactly at QR expiry. After that, retry every 60s.
+    // Schedule exactly one final verification at QR expiry.
+    // If the page is restored after expiry, run it immediately.
     const delay = Number.isFinite(delayOverride)
-        ? Math.max(1000, delayOverride)
-        : Math.max(0, expiryTime - now);
+        ? Math.max(0, delayOverride)
+        : Math.max(0, expiryTime - Date.now());
 
     verifyTimeout = setTimeout(async () => {
         verifyTimeout = null;
@@ -3227,12 +3231,20 @@ function closeOrderPanel(){
         }
 
         showPaymentExpired();
-        await verifyPayment(false);
+        const result = await verifyPayment(false);
 
-        // Continue checking even when Bakong has not confirmed the transaction,
-        // quota is temporarily unavailable, or the network request fails.
+        // Do not poll Bakong every 60 seconds after expiry.
+        // If the final result is inconclusive, keep the old purchase tracked
+        // so a possible payment is not silently discarded.
         if(!paymentFinished && currentPurchaseId){
-            scheduleNextVerification(60 * 1000);
+            const saved = getPendingPurchase();
+            if(saved && saved.purchaseId === currentPurchaseId &&
+               saved.status !== "expired" && saved.status !== "paid"){
+                byId("order-status").textContent = "AWAITING FINAL RESULT";
+                byId("payment-instruction").textContent = result === null
+                    ? "ការពិនិត្យចុងក្រោយមិនអាចបញ្ជាក់លទ្ធផលបានទេ។ ការបញ្ជាទិញចាស់នៅតែរក្សាទុក ដើម្បីការពារការបាត់បង់ការទូទាត់។"
+                    : "Bakong មិនទាន់បញ្ជាក់ច្បាស់ពីការទូទាត់ទេ។ ការបញ្ជាទិញចាស់នៅតែរក្សាទុក។";
+            }
         }
     }, delay);
 }
@@ -3270,7 +3282,7 @@ function startPaymentVerification(id, expiry){
 
     if(Date.now() >= expiryTime){
         showPaymentExpired();
-        scheduleNextVerification(1000);
+        scheduleNextVerification(0);
     }else{
         scheduleNextVerification();
     }
