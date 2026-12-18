@@ -392,7 +392,7 @@ function extraStartCountdown(){
             byId("extra-order-status").textContent="កំពុងផ្ទៀងផ្ទាត់...";
             byId("extra-countdown").textContent="ផុតកំណត់";
             byId("extra-payment-note").textContent=
-                "QR បានផុតកំណត់។ ប្រព័ន្ធកំពុងផ្ទៀងផ្ទាត់ការទូទាត់ចុងក្រោយតែមួយលើក...";
+                "QR បានផុតកំណត់។ ប្រព័ន្ធកំពុងបន្តផ្ទៀងផ្ទាត់ការទូទាត់តាម Bakong។";
             return false;
         }
 
@@ -2869,7 +2869,7 @@ function startCountdown(){
             byId("manual-check-button").style.display="none";
             if(!paymentFinished){
                 el.textContent="ផុតកំណត់";
-                byId("payment-instruction").textContent="QR បានផុតកំណត់។ ប្រព័ន្ធកំពុងផ្ទៀងផ្ទាត់ការទូទាត់ចុងក្រោយតែមួយលើក...";
+                showPaymentExpired();
             }
         }
     }
@@ -3020,17 +3020,16 @@ async function showPaymentSuccess(result){
 function showPaymentExpired(){
     if(paymentFinished) return;
 
+    // QR must disappear after expiry, but payment verification must continue.
     stopCountdown();
-    stopVerification();
 
-    byId("order-status").textContent = "QR EXPIRED";
+    byId("order-status").textContent = "QR EXPIRED — CHECKING PAYMENT";
     byId("order-status").style.color = "#ff8d8d";
-
     byId("qr-area").style.display = "none";
+    byId("manual-check-button").style.display = "none";
     byId("countdown").textContent = "ផុតកំណត់";
-
     byId("payment-instruction").textContent =
-        "QR បានផុតកំណត់។ ការផ្ទៀងផ្ទាត់ស្វ័យប្រវត្តិត្រូវបានបញ្ឈប់។ អ្នកអាចបង្កើត KHQR ថ្មីបាន។";
+        "QR បានផុតកំណត់។ រូប QR ត្រូវបានលាក់ ហើយប្រព័ន្ធកំពុងបន្តផ្ទៀងផ្ទាត់ការទូទាត់តាម Bakong រៀងរាល់ ៦០ វិនាទី។";
 }
 
 /*
@@ -3066,9 +3065,7 @@ async function verifyPayment(manual=false){
             return null;
         }
 
-        const verifyFunction = provider === "aba"
-            ? "snv-verify-aba"
-            : "snv-verify-payment";
+        const verifyFunction = "snv-verify-payment";
 
         const {data, error} = await supabaseClient.functions.invoke(
             verifyFunction,
@@ -3140,6 +3137,10 @@ async function verifyPayment(manual=false){
             }
 
             // ដោះសោការបញ្ជាទិញថ្មីបាន តែពេល Server បញ្ជាក់ released=true ប៉ុណ្ណោះ
+            if(Date.now() >= expiryTime){
+                showPaymentExpired();
+            }
+
             if(released && status === "expired"){
                 finishExpiredPurchase(true);
                 return false;
@@ -3198,76 +3199,41 @@ function finishExpiredPurchase(serverConfirmed){
 // ដើម្បីកុំឱ្យវាត្រឡប់មកវិញក្រោយ Refresh។ ការបញ្ជាទិញមិនទាន់ផុតកំណត់
 // និងការទូទាត់ជោគជ័យ មិនត្រូវបានលុបចោលទេ។
 function closeOrderPanel(){
+    // Hiding the panel must not cancel payment tracking or delete the purchase.
     const orderBox = byId("order-box");
-    const pending = getPendingPurchase();
-    const expiryTime = pending && pending.expiresAt
-        ? new Date(pending.expiresAt).getTime()
-        : NaN;
-    const statusText = (byId("order-status")?.textContent || "").trim().toUpperCase();
-    const isExpired = statusText.includes("QR EXPIRED") ||
-        (Number.isFinite(expiryTime) && Date.now() >= expiryTime &&
-         !paymentFinished);
-
-    if(isExpired){
-        stopPaymentTimers();
-        localStorage.removeItem(PENDING_PURCHASE_KEY);
-        currentPurchaseId = null;
-        serverExpiresAt = null;
-        isCheckingPayment = false;
-    }
-
-    if(orderBox){
-        orderBox.style.display = "none";
-    }
-}
-
-
-function scheduleNextVerification(){
-    if(!currentPurchaseId || paymentFinished || verifyTimeout || verificationAttempted) return;
+    if(orderBox) orderBox.style.display = "none";
+}function scheduleNextVerification(delayOverride){
+    if(!currentPurchaseId || paymentFinished || verifyTimeout || isCheckingPayment) return;
 
     const expiryTime = serverExpiresAt
         ? new Date(serverExpiresAt).getTime()
         : NaN;
 
-    if(!Number.isFinite(expiryTime)){
-        stopVerification();
-        return;
-    }
+    if(!Number.isFinite(expiryTime)) return;
 
-    const pending = getPendingPurchase();
-    if(pending?.purchaseId === currentPurchaseId &&
-       pending.verificationAttempted === true){
-        verificationAttempted = true;
-        return;
-    }
-
-    // ផ្ទៀងផ្ទាត់ចុងក្រោយតែម្តង នៅពេល QR ផុតកំណត់ពិតប្រាកដ។
-    const delay = Math.max(0, expiryTime - Date.now());
+    const now = Date.now();
+    // First automatic check occurs exactly at QR expiry. After that, retry every 60s.
+    const delay = Number.isFinite(delayOverride)
+        ? Math.max(1000, delayOverride)
+        : Math.max(0, expiryTime - now);
 
     verifyTimeout = setTimeout(async () => {
         verifyTimeout = null;
+        if(!currentPurchaseId || paymentFinished) return;
 
-        if(!currentPurchaseId || paymentFinished || verificationAttempted) return;
-
-        const currentExpiry = serverExpiresAt
-            ? new Date(serverExpiresAt).getTime()
-            : NaN;
-
-        if(!Number.isFinite(currentExpiry) || Date.now() < currentExpiry){
+        if(Date.now() < expiryTime){
             scheduleNextVerification();
             return;
         }
 
-        verificationAttempted = true;
+        showPaymentExpired();
+        await verifyPayment(false);
 
-        const saved = getPendingPurchase();
-        if(saved?.purchaseId === currentPurchaseId){
-            saved.verificationAttempted = true;
-            savePendingPurchase(saved);
+        // Continue checking even when Bakong has not confirmed the transaction,
+        // quota is temporarily unavailable, or the network request fails.
+        if(!paymentFinished && currentPurchaseId){
+            scheduleNextVerification(60 * 1000);
         }
-
-        // មិនកំណត់ពេលពិនិត្យម្ដងទៀតទេ ទោះលទ្ធផលមិនទាន់បង់ក៏ដោយ។
-        await verifyPayment();
     }, delay);
 }
 
@@ -3276,14 +3242,20 @@ function startPaymentVerification(id, expiry){
 
     currentPurchaseId = id;
     serverExpiresAt = expiry || null;
-
     paymentFinished = false;
     isCheckingPayment = false;
-    const savedManual=getPendingPurchase();
-    manualCheckAttempted=!!(savedManual && savedManual.purchaseId===id && savedManual.manualCheckAttempted===true);
-    const manualBtn=byId("manual-check-button");
-    const isBakong=savedManual?.provider!=="aba";
-    if(manualBtn){manualBtn.disabled=manualCheckAttempted;manualBtn.style.display=(isBakong && !manualCheckAttempted)?"block":"none";}
+
+    const savedManual = getPendingPurchase();
+    manualCheckAttempted = !!(
+        savedManual && savedManual.purchaseId === id &&
+        savedManual.manualCheckAttempted === true
+    );
+
+    const manualBtn = byId("manual-check-button");
+    if(manualBtn){
+        manualBtn.disabled = true;
+        manualBtn.style.display = "none";
+    }
 
     const expiryTime = serverExpiresAt
         ? new Date(serverExpiresAt).getTime()
@@ -3294,16 +3266,15 @@ function startPaymentVerification(id, expiry){
         return;
     }
 
-    const pending = getPendingPurchase();
-    verificationAttempted = !!(
-        pending &&
-        pending.purchaseId === id &&
-        pending.verificationAttempted === true
-    );
+    verificationAttempted = false;
 
-    scheduleNextVerification();
+    if(Date.now() >= expiryTime){
+        showPaymentExpired();
+        scheduleNextVerification(1000);
+    }else{
+        scheduleNextVerification();
+    }
 }
-
 
 
 async function restorePendingPurchase(){
@@ -3333,7 +3304,7 @@ async function restorePendingPurchase(){
     byId("order-box").style.display = "block";
     manualCheckAttempted=p.manualCheckAttempted===true;
     const restoreManualBtn=byId("manual-check-button");
-    if(restoreManualBtn){restoreManualBtn.disabled=manualCheckAttempted;restoreManualBtn.style.display=(p.provider!=="aba" && !manualCheckAttempted && p.status!=="paid" && p.status!=="expired" && Date.now()<new Date(serverExpiresAt).getTime())?"block":"none";}
+    if(restoreManualBtn){restoreManualBtn.disabled=true;restoreManualBtn.style.display="none";}
 
     if(p.status === "paid"){
         paymentFinished = true;
@@ -3361,7 +3332,11 @@ async function restorePendingPurchase(){
     byId("payment-instruction").textContent =
         "បានស្ដារលេខបញ្ជាទិញ។ ប្រព័ន្ធកំពុងពិនិត្យការទូទាត់។";
 
-    startCountdown();
+    if(Date.now() >= expiryTime){
+        showPaymentExpired();
+    }else{
+        startCountdown();
+    }
     startPaymentVerification(p.purchaseId, p.expiresAt);
 }
 
@@ -3389,21 +3364,17 @@ async function createPayment(productId, button, product){
 
     const old = getPendingPurchase();
 
-    // រារាំងតែការទិញដែល QR ចាស់នៅមានសុពលភាព
+    // Keep the old purchase tracked until the server confirms PAID.
+    // Do not overwrite its local tracking record after QR expiry.
     if(old && old.purchaseId && old.status !== "paid"){
-        const oldExpiry = old.expiresAt
-            ? new Date(old.expiresAt).getTime()
-            : NaN;
-
-        if(!Number.isFinite(oldExpiry) || Date.now() < oldExpiry){
-            showMessage(
-                "អ្នកមាន KHQR ដែលនៅមានសុពលភាព។ សូមប្រើ QR ចាស់ ឬរង់ចាំឱ្យវាផុតកំណត់សិន។",
-                "error"
-            );
-            closeProductModal();
-            byId("order-box").scrollIntoView({behavior:"smooth"});
-            return;
-        }
+        showMessage(
+            "អ្នកមានការបញ្ជាទិញចាស់កំពុងរង់ចាំការផ្ទៀងផ្ទាត់។ សូមរង់ចាំលទ្ធផល មុនបង្កើតការបញ្ជាទិញថ្មី។",
+            "error"
+        );
+        closeProductModal();
+        byId("order-box").style.display = "block";
+        byId("order-box").scrollIntoView({behavior:"smooth"});
+        return;
     }
 
     isCreatingPayment = true;
@@ -3535,8 +3506,7 @@ async function createPayment(productId, button, product){
         byId("qr-area").style.display = "block";
 
         byId("payment-instruction").textContent =
-            (provider === "aba" ? "ABA KHQR៖ " : "Bakong KHQR៖ ") +
-            "សូមស្កេន QR។ អ្នកអាចពិនិត្យការទូទាត់ដោយដៃបាន ១ ដង ហើយប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ចុងក្រោយនៅពេល QR ផុតកំណត់។";
+            "Bakong KHQR៖ សូមស្កេន QR មុនពេលផុតកំណត់។ បន្ទាប់ពី QR ផុតកំណត់ រូប QR នឹងត្រូវបានលាក់ ហើយប្រព័ន្ធនឹងបន្តផ្ទៀងផ្ទាត់ការទូទាត់រៀងរាល់ ៦០ វិនាទី។";
 
         displayPaymentQR(pay, provider);
 
