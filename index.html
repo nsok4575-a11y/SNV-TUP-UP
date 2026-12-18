@@ -1774,6 +1774,48 @@ body.extra-payment-open{
     margin-top: auto;
 }
 
+
+/* SNV Lucky Wheel */
+#snv-wheel-float{position:fixed;right:15px;bottom:86px;z-index:99998}
+body.extra-has-selection #snv-wheel-float{bottom:170px}
+#snv-wheel-launch{width:58px;height:58px;border:2px solid #ffe6a0;border-radius:50%;color:#fff;font-size:27px;background:radial-gradient(circle at 35% 25%,#fff3a8 0,#ffb52e 24%,#a83be8 62%,#40208e 100%);box-shadow:0 0 10px #ffcf55,0 0 25px #9d49ff;animation:snvWheelBob 2s ease-in-out infinite;cursor:pointer}
+@keyframes snvWheelBob{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-5px) rotate(5deg)}}
+#snv-wheel-modal{display:none;position:fixed;inset:0;z-index:100500;background:rgba(3,6,18,.88);backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+#snv-wheel-modal.show{display:flex}
+#snv-wheel-card{position:relative;width:min(100%,440px);max-height:94vh;overflow-y:auto;border:1px solid #8f68ff;border-radius:22px;padding:18px 14px 20px;background:radial-gradient(circle at 50% 0,#32236b 0,#11172d 48%,#080d1c 100%);box-shadow:0 0 35px #6339bb77;color:#fff;text-align:center}
+#snv-wheel-close{position:absolute;right:12px;top:10px;border:0;border-radius:50%;width:34px;height:34px;background:#ffffff20;color:#fff;font-size:22px;cursor:pointer}
+.snv-wheel-heading{font-weight:900;font-size:23px;letter-spacing:1px;color:#ffe18a;text-shadow:0 2px 12px #ff9f2e;margin:4px 35px 2px}
+.snv-wheel-sub{font-size:12px;color:#c9c5e7;margin-bottom:12px}
+#snv-wheel-stage{position:relative;width:min(82vw,330px);aspect-ratio:1;margin:8px auto 16px;filter:drop-shadow(0 8px 18px #0009)}
+#snv-wheel-pointer{position:absolute;z-index:4;left:50%;top:-8px;transform:translateX(-50%);width:0;height:0;border-left:17px solid transparent;border-right:17px solid transparent;border-top:0;border-bottom:34px solid #fff1a8;filter:drop-shadow(0 2px 4px #000);}
+#snv-wheel-rotor{position:absolute;inset:8px;border-radius:50%;border:8px solid #f8d77c;background:conic-gradient(#e94e74 0deg 60deg,#773fe0 60deg 120deg,#168fc2 120deg 180deg,#16a879 180deg 240deg,#e59a24 240deg 300deg,#bd3fa7 300deg 360deg);box-shadow:inset 0 0 0 3px #fff8,0 0 0 4px #8a5a17;transition:transform 5.2s cubic-bezier(.10,.72,.08,1);overflow:hidden}
+.snv-wheel-label{position:absolute;left:50%;top:50%;width:92px;margin-left:-46px;margin-top:-12px;font-size:12px;line-height:1.2;font-weight:900;text-shadow:0 2px 3px #000;text-align:center;color:#fff;transform:rotate(var(--a)) translateY(-104px) rotate(calc(-1 * var(--a)))}
+#snv-wheel-hub{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;border:5px solid #fff0b0;background:radial-gradient(circle,#fff5bd,#f3a51e 60%,#8e3f09);display:grid;place-items:center;color:#552500;font-weight:1000;font-size:13px;box-shadow:0 0 16px #ffd66b}
+
+.snv-wheel-key-balance{position:relative;right:auto;top:auto;display:flex;align-items:center;gap:5px;width:max-content;max-width:calc(100% - 48px);margin:0 42px 5px auto;padding:4px 8px;border:1px solid #ffe18a66;border-radius:20px;background:#ffffff12;color:#ffe18a;font-size:10px;line-height:1.2}
+.snv-wheel-key-balance strong{font-size:13px;font-weight:1000;color:#ffe18a}
+#snv-wheel-status{min-height:42px;margin:8px 4px 12px;padding:10px;border:1px solid #ffffff22;border-radius:12px;background:#ffffff0c;color:#e8e6ff;font-size:13px;line-height:1.5}
+.snv-wheel-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.snv-wheel-free-wrap{display:flex;flex-direction:column;min-width:0;gap:5px}
+.snv-wheel-free-wrap .snv-wheel-action{width:100%}
+#snv-wheel-free-time{min-height:16px;font-size:11px;line-height:1.3;color:#9fe8ce;text-align:center;overflow-wrap:anywhere}
+.snv-wheel-action{border:0;border-radius:12px;padding:13px 8px;color:#fff;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 4px 12px #0005}
+#snv-wheel-free{background:linear-gradient(135deg,#16a879,#08734e)}
+#snv-wheel-key{background:linear-gradient(135deg,#8053f2,#4b28ad)}
+.snv-wheel-action:disabled{opacity:.45;cursor:not-allowed}
+#snv-wheel-guest-form{display:flex;flex-direction:column;gap:9px;text-align:left;margin:14px 4px;padding:14px;border:1px solid #8f68ff88;border-radius:14px;background:#ffffff0c}
+#snv-wheel-guest-form[hidden],#snv-wheel-content[hidden],#snv-wheel-guest-welcome[hidden]{display:none!important}
+.snv-wheel-form-title{font-size:16px;font-weight:900;color:#ffe18a;text-align:center;margin-bottom:3px}
+#snv-wheel-guest-form label{font-size:12px;color:#ddd8ff;font-weight:700}
+#snv-wheel-guest-form input,#snv-wheel-guest-form select{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ffffff35;border-radius:10px;background:#10172d;color:#fff;font-size:14px;outline:none}
+#snv-wheel-guest-submit{border:0;border-radius:11px;padding:13px;background:linear-gradient(135deg,#16a879,#08734e);color:white;font-weight:900;font-size:14px}
+#snv-wheel-guest-submit:disabled{opacity:.5}
+#snv-wheel-guest-message{font-size:11px;line-height:1.4;color:#bdb8dc;text-align:center}
+#snv-wheel-guest-welcome{font-size:12px;color:#ffe18a;margin:8px 0;text-align:center}
+#snv-wheel-note{font-size:10px;color:#aaa8c8;margin-top:12px;line-height:1.5}
+@media(max-width:700px){#snv-wheel-float{bottom:calc(86px + env(safe-area-inset-bottom))}body.extra-has-selection #snv-wheel-float{bottom:calc(170px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){#snv-wheel-launch{animation:none}#snv-wheel-rotor{transition-duration:1ms}}
+
 </style> 
 
 
@@ -4363,6 +4405,184 @@ function formatEventTime(ms) {
     <span aria-hidden="true">🏦</span>
     <span id="snv-bakong-quota-number" title="ការប្រើប្រាស់ Bakong ក្នុង 24 ម៉ោង">...</span>
 </div>
+
+
+<div id="snv-wheel-float">
+ <button id="snv-wheel-launch" type="button" aria-label="បើក Lucky Wheel" title="Lucky Wheel">🎡</button>
+</div>
+<div id="snv-wheel-modal" role="dialog" aria-modal="true" aria-label="SNV Lucky Wheel">
+ <div id="snv-wheel-card">
+  <button id="snv-wheel-close" type="button" aria-label="បិទ">×</button>
+  <div class="snv-wheel-heading">🎡 LUCKY WHEEL</div>
+  <div class="snv-wheel-sub">សាកល្បងសំណាងរបស់អ្នកនៅ SNV STORE</div>
+  <form id="snv-wheel-guest-form" class="snv-wheel-guest-form">
+   <div class="snv-wheel-form-title">ចាប់ផ្តើមលេង Lucky Wheel</div>
+   <label for="snv-wheel-player-name">ឈ្មោះអ្នកលេង</label>
+   <input id="snv-wheel-player-name" type="text" minlength="2" maxlength="40" placeholder="បញ្ចូលឈ្មោះអ្នកលេង" required autocomplete="nickname">
+   <label for="snv-wheel-country">ជ្រើសរើសប្រទេស</label>
+   <select id="snv-wheel-country" required>
+    <option value="KH" selected>🇰🇭 កម្ពុជា</option>
+    <option value="TH">🇹🇭 ថៃ</option><option value="VN">🇻🇳 វៀតណាម</option>
+    <option value="LA">🇱🇦 ឡាវ</option><option value="US">🇺🇸 សហរដ្ឋអាមេរិក</option>
+    <option value="JP">🇯🇵 ជប៉ុន</option><option value="KR">🇰🇷 កូរ៉េខាងត្បូង</option>
+    <option value="CN">🇨🇳 ចិន</option><option value="MY">🇲🇾 ម៉ាឡេស៊ី</option>
+    <option value="SG">🇸🇬 សិង្ហបុរី</option><option value="ID">🇮🇩 ឥណ្ឌូនេស៊ី</option>
+    <option value="PH">🇵🇭 ហ្វីលីពីន</option><option value="GB">🇬🇧 ចក្រភពអង់គ្លេស</option>
+    <option value="AU">🇦🇺 អូស្ត្រាលី</option><option value="IN">🇮🇳 ឥណ្ឌា</option>
+   </select>
+   <button id="snv-wheel-guest-submit" type="submit">បន្តចូលលេង</button>
+   <div id="snv-wheel-guest-message" aria-live="polite">គណនី Guest នឹងត្រូវបង្កើតដោយស្វ័យប្រវត្តិលើឧបករណ៍នេះ។</div>
+  </form>
+  <div id="snv-wheel-guest-welcome" hidden></div>
+  <div id="snv-wheel-content" hidden>
+  <div id="snv-wheel-stage">
+   <div id="snv-wheel-pointer"></div>
+   <div id="snv-wheel-rotor">
+    <div class="snv-wheel-label" style="--a:30deg">-6H<br>FREE SPIN</div>
+    <div class="snv-wheel-label" style="--a:90deg">KEY<br>×1</div>
+    <div class="snv-wheel-label" style="--a:150deg">-10H<br>FREE SPIN</div>
+    <div class="snv-wheel-label" style="--a:210deg">GRAND<br>PRIZE</div>
+    <div class="snv-wheel-label" style="--a:270deg">KEY<br>×3</div>
+    <div class="snv-wheel-label" style="--a:330deg">-18H<br>FREE SPIN</div>
+   </div>
+   <div id="snv-wheel-hub">SNV<br>SPIN</div>
+  </div>
+  <div class="snv-wheel-key-balance" aria-label="ចំនួន KEY នៅសល់">🗝️ KEY <strong id="snv-wheel-key-count">...</strong></div>
+  <div id="snv-wheel-status" aria-live="polite">ជ្រើសរើសប្រភេទបង្វិលខាងក្រោម។ លទ្ធផលនឹងត្រូវផ្ទៀងផ្ទាត់ដោយ Server។</div>
+  <div class="snv-wheel-actions">
+   <div class="snv-wheel-free-wrap">
+    <button class="snv-wheel-action" id="snv-wheel-free" type="button">FREE SPIN</button>
+    <div id="snv-wheel-free-time" aria-live="polite">កំពុងពិនិត្យ...</div>
+   </div>
+   <button class="snv-wheel-action" id="snv-wheel-key" type="button">KEY SPIN</button>
+  </div>
+  <div id="snv-wheel-note">FREE SPIN៖ មួយដងក្នុង 24 ម៉ោង។ KEY SPIN៖ ប្រើសោ 1 សម្រាប់ 1 ដង។</div>
+  </div>
+ </div>
+</div>
+<script>
+(function initSnvLuckyWheel(){
+ const modal=document.getElementById('snv-wheel-modal');
+ const launch=document.getElementById('snv-wheel-launch');
+ const close=document.getElementById('snv-wheel-close');
+ const rotor=document.getElementById('snv-wheel-rotor');
+ const status=document.getElementById('snv-wheel-status');
+ const freeBtn=document.getElementById('snv-wheel-free');
+ const keyBtn=document.getElementById('snv-wheel-key');
+ const keyCount=document.getElementById('snv-wheel-key-count');
+ const freeTime=document.getElementById('snv-wheel-free-time');
+ const guestForm=document.getElementById('snv-wheel-guest-form');
+ const guestMessage=document.getElementById('snv-wheel-guest-message');
+ const guestName=document.getElementById('snv-wheel-player-name');
+ const country=document.getElementById('snv-wheel-country');
+ const content=document.getElementById('snv-wheel-content');
+ const welcome=document.getElementById('snv-wheel-guest-welcome');
+ if(!modal||!launch||!rotor||!status)return;
+ const TOKEN_KEY='snv_wheel_guest_device_token_v1';
+ const order=['reduce_6h','key_1','reduce_10h','grand_prize','key_3','reduce_18h'];
+ let busy=false, guest=null, wheelUser=null;
+ function formatRemaining(value){
+  if(!value)return 'អាចបង្វិលបាន';
+  const ms=new Date(value).getTime()-Date.now();
+  if(!Number.isFinite(ms)||ms<=0)return 'អាចបង្វិលបាន';
+  const total=Math.ceil(ms/1000),h=Math.floor(total/3600),m=Math.floor((total%3600)/60),sec=total%60;
+  return h+'ម៉ោង '+m+'នាទី '+sec+'វិ.';
+ }
+ function setGuestVisible(isGuest){
+  guestForm.hidden=!!isGuest;
+  content.hidden=!isGuest;
+  welcome.hidden=!isGuest;
+  if(isGuest&&guest){welcome.textContent='👤 '+guest.player_name+' · '+guest.country_code;}
+ }
+ async function guestRequest(body){
+  if(typeof supabaseClient==='undefined')throw new Error('មិនអាចភ្ជាប់ Server បានទេ។');
+  const {data,error}=await supabaseClient.functions.invoke('snv-wheel-guest',{body});
+  if(error)throw new Error(error.message||'Guest request failed');
+  if(!data||data.success!==true)throw new Error(data?.error||'មិនអាចបើក Guest Account បានទេ។');
+  return data;
+ }
+ async function loadGuest(){
+  const token=localStorage.getItem(TOKEN_KEY);
+  if(!token){setGuestVisible(false);return false;}
+  try{
+   const data=await guestRequest({action:'login',device_token:token});
+   guest=data.guest;wheelUser=data.wheel_user;
+   setGuestVisible(true);renderStatus();return true;
+  }catch(err){
+   localStorage.removeItem(TOKEN_KEY);guest=null;wheelUser=null;setGuestVisible(false);
+   guestMessage.textContent='មិនអាចរកគណនី Guest ចាស់បានទេ។ សូមបង្កើត Guest ថ្មី។';
+   return false;
+  }
+ }
+ function renderStatus(){
+  if(!wheelUser)return;
+  const balance=Number(wheelUser.key_balance)||0;
+  if(keyCount)keyCount.textContent=balance.toLocaleString('en-US');
+  if(freeTime)freeTime.textContent=formatRemaining(wheelUser.free_spin_available_at);
+  const ready=!wheelUser.free_spin_available_at||new Date(wheelUser.free_spin_available_at).getTime()<=Date.now();
+  if(keyBtn){keyBtn.textContent='KEY SPIN · '+balance+' KEY';keyBtn.disabled=busy||balance<1;}
+  if(freeBtn)freeBtn.disabled=busy||!ready;
+ }
+ async function refreshWheelStatus(){
+  if(!guest){await loadGuest();return;}
+  try{
+   const data=await guestRequest({action:'login',device_token:localStorage.getItem(TOKEN_KEY)});
+   guest=data.guest;wheelUser=data.wheel_user;renderStatus();
+  }catch(err){status.textContent='⚠️ មិនអាចផ្ទៀងផ្ទាត់ Guest Account បានទេ។';}
+ }
+ async function openWheel(){modal.classList.add('show');document.body.style.overflow='hidden';await loadGuest();}
+ function closeWheel(){if(busy)return;modal.classList.remove('show');document.body.style.overflow='';}
+ launch.addEventListener('click',openWheel);
+ close.addEventListener('click',closeWheel);
+ modal.addEventListener('click',e=>{if(e.target===modal)closeWheel()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('show'))closeWheel()});
+ guestForm.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const player_name=guestName.value.trim(),country_code=country.value;
+  if(player_name.length<2){guestMessage.textContent='ឈ្មោះត្រូវមានយ៉ាងតិច 2 តួអក្សរ។';return;}
+  const submit=document.getElementById('snv-wheel-guest-submit');
+  submit.disabled=true;guestMessage.textContent='កំពុងបង្កើត Guest Account...';
+  try{
+   const data=await guestRequest({action:'create',player_name,country_code});
+   if(!data.device_token)throw new Error('Server មិនបានផ្ញើ Device Token មកទេ។');
+   localStorage.setItem(TOKEN_KEY,data.device_token);
+   guest=data.guest;wheelUser=data.wheel_user;setGuestVisible(true);renderStatus();
+   status.textContent='សូមស្វាគមន៍ '+guest.player_name+'! អ្នកអាចចាប់ផ្តើមលេងបាន។';
+  }catch(err){guestMessage.textContent='⚠️ '+(err?.message||'បង្កើត Guest មិនបានទេ។');}
+  finally{submit.disabled=false;}
+ });
+ function setBusy(value){busy=value;if(freeBtn)freeBtn.disabled=value;if(keyBtn)keyBtn.disabled=value;launch.disabled=value;}
+ function resultIndex(data){
+  const code=data?.reward_code||data?.result?.reward_code||data?.spin?.reward_code;
+  let i=order.indexOf(code);
+  if(i<0){const title=String(data?.reward_title||'').toLowerCase();i=order.findIndex(k=>title.includes(k.replace('_',' ')));}
+  return i;
+ }
+ async function spin(type){
+  if(busy)return;
+  const token=localStorage.getItem(TOKEN_KEY);
+  if(!guest||!token){status.textContent='សូមបង្កើត Guest Account ជាមុនសិន។';setGuestVisible(false);return;}
+  setBusy(true);status.textContent='កំពុងផ្ញើសំណើទៅ Server...';
+  try{
+   const {data,error}=await supabaseClient.functions.invoke('snv-wheel-spin',{body:{device_token:token,spin_type:type,request_id:crypto.randomUUID()}});
+   if(error)throw new Error(error.message||'Spin request failed');
+   if(!data||data.success!==true)throw new Error(data?.message||data?.error||'មិនអាចបង្វិលបានទេ។');
+   const i=resultIndex(data);
+   if(i<0)throw new Error('Server មិនបានផ្ញើលេខរង្វាន់ត្រឹមត្រូវមកទេ។');
+   const target=(6*360)+(360-(i*60+30));
+   rotor.style.transition='none';rotor.style.transform='rotate(0deg)';void rotor.offsetWidth;
+   rotor.style.transition='transform 5.2s cubic-bezier(.10,.72,.08,1)';rotor.style.transform='rotate('+target+'deg)';
+   await new Promise(resolve=>setTimeout(resolve,5350));
+   status.textContent='🎉 អបអរសាទរ! អ្នកទទួលបាន៖ '+(data.reward_title||'រង្វាន់');
+   if(Number.isInteger(data.key_balance))status.textContent+=' | KEY នៅសល់៖ '+data.key_balance;
+  }catch(err){status.textContent='⚠️ '+(err?.message||'មានបញ្ហាក្នុងការបង្វិល។');}
+  finally{setBusy(false);await refreshWheelStatus();}
+ }
+ freeBtn.addEventListener('click',()=>spin('free'));
+ keyBtn.addEventListener('click',()=>spin('key'));
+ setGuestVisible(false);
+})();
+</script>
 
 <div id="snv-telegram-float">
 
