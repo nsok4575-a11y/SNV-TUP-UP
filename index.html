@@ -1432,7 +1432,7 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 
 
 #snv-telegram-float {
-    position: static;
+    position: fixed;
     right: 15px;
     bottom: 20px;
     z-index: 99999;
@@ -1487,8 +1487,8 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 }
 
 #snv-telegram-main {
-   width:34px;
-height:34px;
+    width: 48px;
+    height: 48px;
     padding: 0;
     border: none;
     border-radius: 50%;
@@ -1798,9 +1798,9 @@ body.extra-payment-open{
 
 
 /* SNV Lucky Wheel */
-#snv-wheel-float{position:static;right:15px;bottom:86px;z-index:99998}
+#snv-wheel-float{position:fixed;right:15px;bottom:86px;z-index:99998}
 body.extra-has-selection #snv-wheel-float{bottom:170px}
-#snv-wheel-launch{width:34px;height:34px;border:2px solid #ffe6a0;border-radius:50%;color:#fff;font-size:17px;background:radial-gradient(circle at 35% 25%,#fff3a8 0,#ffb52e 24%,#a83be8 62%,#40208e 100%);box-shadow:0 0 10px #ffcf55,0 0 25px #9d49ff;animation:none;cursor:pointer}
+#snv-wheel-launch{width:58px;height:58px;border:2px solid #ffe6a0;border-radius:50%;color:#fff;font-size:27px;background:radial-gradient(circle at 35% 25%,#fff3a8 0,#ffb52e 24%,#a83be8 62%,#40208e 100%);box-shadow:0 0 10px #ffcf55,0 0 25px #9d49ff;animation:snvWheelBob 2s ease-in-out infinite;cursor:pointer}
 @keyframes snvWheelBob{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-5px) rotate(5deg)}}
 #snv-wheel-modal{display:none;position:fixed;inset:0;z-index:100500;background:rgba(3,6,18,.88);backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:16px;overflow-y:auto}
 #snv-wheel-modal.show{display:flex}
@@ -1838,6 +1838,20 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
 @media(max-width:700px){#snv-wheel-float{bottom:calc(86px + env(safe-area-inset-bottom))}body.extra-has-selection #snv-wheel-float{bottom:calc(170px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){#snv-wheel-launch{animation:none}#snv-wheel-rotor{transition-duration:1ms}}
 
+
+/* Header action buttons: keep Telegram and Lucky Wheel together in the header. */
+.snv-header-controls{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;}
+#snv-header-actions{margin-left:auto;display:flex;align-items:center;gap:7px;flex:0 0 auto;}
+#snv-telegram-float{position:relative;right:auto;bottom:auto;z-index:99999;display:flex;flex-direction:row;align-items:center;gap:0;}
+#snv-telegram-menu{position:absolute;right:0;bottom:calc(100% + 8px);display:none;flex-direction:column;align-items:center;gap:7px;z-index:100001;}
+#snv-telegram-menu.show{display:flex;}
+#snv-telegram-menu a,#snv-telegram-menu a img{width:30px;height:30px;}
+#snv-telegram-main{width:34px;height:34px;flex:0 0 34px;padding:0;}
+#snv-wheel-float,body.extra-has-selection #snv-wheel-float{position:static;right:auto;bottom:auto;z-index:99998;}
+#snv-wheel-launch{width:34px;height:34px;padding:0;border-width:1px;font-size:17px;line-height:1;animation:none;}
+body.extra-has-selection #snv-telegram-float{bottom:auto;}
+@media(max-width:380px){.snv-header-controls{gap:6px;}#snv-header-actions{gap:5px;}#snv-menu-toggle,.history-open{width:36px;height:36px;flex-basis:36px;}.snv-header-logo{width:38px;height:38px;flex-basis:38px;}}
+
 </style> 
 
 
@@ -1863,9 +1877,33 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
   <button type="button" class="snv-menu-toggle" id="snv-menu-toggle" title="ម៉ឺនុយ">☰</button>
   <button type="button" class="history-open" id="open-history" title="ប្រវត្តិការទិញ">⟳</button>
   <img class="snv-header-logo" src="./logo.jpg" alt="Game logo">
-
   <div id="snv-header-actions">
-    <!-- ប៊ូតុង Telegram និង Lucky Wheel នឹងដាក់នៅទីនេះ -->
+    <div id="snv-telegram-float">
+      <div id="snv-telegram-menu">
+        <a href="https://t.me/SNV_THESPIKE" target="_blank" rel="noopener" data-label="ក្រុមសហគមន៍">
+          <img src="telegram-logo.png" alt="Telegram Group">
+        </a>
+        <a href="https://t.me/sokenav04" target="_blank" rel="noopener" data-label="Telegram ផ្ទាល់ខ្លួន">
+          <img src="telegram-logo.png" alt="Personal Telegram">
+        </a>
+      </div>
+      <button id="snv-telegram-main" type="button">
+        <img src="telegram-logo.png" alt="Telegram">
+      </button>
+    </div>
+    <div id="snv-wheel-float">
+      <button id="snv-wheel-launch" type="button" aria-label="បើក Lucky Wheel" title="Lucky Wheel">🎡</button>
+    </div>
+  </div>
+</div>
+<div class="snv-welcome" aria-label="សេចក្តីស្វាគមន៍ SNV Game Top-up">
+  <div class="snv-welcome-kicker">SNV GAME TOP-UP</div>
+  <h1>ស្វាគមន៍មកកាន់ SNV TOP-UP</h1>
+  <p>ជ្រើសរើសកញ្ចប់ហ្គេមដែលអ្នកចង់បាន ហើយធ្វើការបញ្ជាទិញបានយ៉ាងងាយស្រួល។</p>
+  <div class="snv-welcome-tags">
+    <span>🎮 កញ្ចប់ហ្គេម</span>
+    <span>⚡ ជ្រើសរើសងាយស្រួល</span>
+    <span>💬 មានជំនួយតាម Telegram</span>
   </div>
 </div>
 <!-- MAIN BANNER: នៅក្រោមសញ្ញាម៉ឺនុយ និង Logo -->
@@ -4401,7 +4439,7 @@ function formatEventTime(ms) {
 </div>
 
 
-<
+<div id="snv-wheel-modal" role="dialog" aria-modal="true" aria-label="SNV Lucky Wheel">
  <div id="snv-wheel-card">
   <button id="snv-wheel-close" type="button" aria-label="បិទ">×</button>
   <div class="snv-wheel-heading">🎡 LUCKY WHEEL</div>
@@ -4574,27 +4612,6 @@ function formatEventTime(ms) {
  setGuestVisible(false);
 })();
 </script>
-<div id="snv-header-actions">
-
-  <div id="snv-telegram-float">
-    <div id="snv-telegram-menu">
-      <a href="https://t.me/SNV_THESPIKE" target="_blank" rel="noopener" data-label="ក្រុមសហគមន៍">
-        <img src="telegram-logo.png" alt="Telegram Group">
-      </a>
-      <a href="https://t.me/sokenav04" target="_blank" rel="noopener" data-label="Telegram ផ្ទាល់ខ្លួន">
-        <img src="telegram-logo.png" alt="Personal Telegram">
-      </a>
-    </div>
-    <button id="snv-telegram-main" type="button">
-      <img src="telegram-logo.png" alt="Telegram">
-    </button>
-  </div>
-
-  <div id="snv-wheel-float">
-    <button id="snv-wheel-launch" type="button" aria-label="បើក Lucky Wheel" title="Lucky Wheel">🎡</button>
-  </div>
-
-</div>
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
