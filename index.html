@@ -37,6 +37,15 @@ let extraCreating = false;
 let extraVerifyStarted = 0;
   function byId(id){return document.getElementById(id)}
 
+// បកប្រែស្ថានភាពសម្រាប់បង្ហាញជាភាសាខ្មែរ ដោយមិនប្ដូរតម្លៃស្ថានភាពក្នុង Database។
+function paymentStatusKhmer(status){
+    const value=String(status||"awaiting_payment").toLowerCase();
+    if(value==="awaiting_payment") return "មិនទាន់បង់ប្រាក់";
+    if(value==="paid") return "បង់ប្រាក់រួចរាល់";
+    if(value==="expired") return "QR Code បានផុតកំណត់";
+    return status || "មិនទាន់បង់ប្រាក់";
+}
+
 function extraMsg(text,type="error"){
 const el=byId("extra-shop-message");
 el.textContent=text;
@@ -440,7 +449,7 @@ async function extraVerify(manual=false){
             byId("extra-manual-check-button").style.display="none";
             extraStopTimers();
 
-            byId("extra-order-status").textContent="PAID ✓";
+            byId("extra-order-status").textContent=paymentStatusKhmer("paid");
             byId("extra-order-status").className="extra-paid";
             byId("extra-qr-area").style.display="none";
             byId("extra-countdown").textContent="បានទូទាត់រួច";
@@ -460,7 +469,7 @@ async function extraVerify(manual=false){
         }
 
         if(manual && data?.success===true && data?.paid===false){
-            byId("extra-order-status").textContent="awaiting_payment";
+            byId("extra-order-status").textContent=paymentStatusKhmer("awaiting_payment");
             byId("extra-payment-note").textContent="មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
             return data;
         }
@@ -478,7 +487,7 @@ async function extraVerify(manual=false){
                 extraSavePending(saved);
             }
 
-            byId("extra-order-status").textContent="EXPIRED";
+            byId("extra-order-status").textContent=paymentStatusKhmer("expired");
             byId("extra-qr-area").style.display="none";
             byId("extra-countdown").textContent="ផុតកំណត់";
             byId("extra-payment-note").textContent=
@@ -487,7 +496,7 @@ async function extraVerify(manual=false){
         }
 
         if(data?.verification_already_used){
-            byId("extra-order-status").textContent="ផុតកំណត់";
+            byId("extra-order-status").textContent=paymentStatusKhmer("expired");
             byId("extra-qr-area").style.display="none";
             byId("extra-countdown").textContent="ផុតកំណត់";
             byId("extra-payment-note").textContent=
@@ -727,8 +736,8 @@ game_reference_code:securityCode,
         byId("extra-order-amount").textContent=
             Number(p.amount).toFixed(2)+" "+(p.currency||"USD");
 
-        byId("extra-order-status").textContent=
-            p.payment_status||"awaiting_payment";
+        byId("extra-order-status").textContent=paymentStatusKhmer(
+            p.payment_status||"awaiting_payment");
 
         byId("extra-order-status").className="";
         byId("extra-qrcode").innerHTML="";
@@ -827,8 +836,8 @@ function extraRestorePending(){
     byId("extra-order-amount").textContent=
         Number(p.amount||0).toFixed(2)+" "+(p.currency||"USD");
 
-    byId("extra-order-status").textContent=extraPaid?"PAID ✓":
-        (p.status==="expired"?"EXPIRED":(p.status||"awaiting_payment"));
+    byId("extra-order-status").textContent=paymentStatusKhmer(
+        extraPaid?"paid":(p.status||"awaiting_payment"));
     byId("extra-order-status").className=extraPaid?"extra-paid":"";
 
     byId("extra-qr-area").style.display="none";
@@ -1423,7 +1432,7 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 
 
 #snv-telegram-float {
-    position: fixed;
+    position: static;
     right: 15px;
     bottom: 20px;
     z-index: 99999;
@@ -1478,8 +1487,8 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
 }
 
 #snv-telegram-main {
-    width: 48px;
-    height: 48px;
+   width:34px;
+height:34px;
     padding: 0;
     border: none;
     border-radius: 50%;
@@ -1789,9 +1798,9 @@ body.extra-payment-open{
 
 
 /* SNV Lucky Wheel */
-#snv-wheel-float{position:fixed;right:15px;bottom:86px;z-index:99998}
+#snv-wheel-float{position:static;right:15px;bottom:86px;z-index:99998}
 body.extra-has-selection #snv-wheel-float{bottom:170px}
-#snv-wheel-launch{width:58px;height:58px;border:2px solid #ffe6a0;border-radius:50%;color:#fff;font-size:27px;background:radial-gradient(circle at 35% 25%,#fff3a8 0,#ffb52e 24%,#a83be8 62%,#40208e 100%);box-shadow:0 0 10px #ffcf55,0 0 25px #9d49ff;animation:snvWheelBob 2s ease-in-out infinite;cursor:pointer}
+#snv-wheel-launch{width:34px;height:34px;border:2px solid #ffe6a0;border-radius:50%;color:#fff;font-size:17px;background:radial-gradient(circle at 35% 25%,#fff3a8 0,#ffb52e 24%,#a83be8 62%,#40208e 100%);box-shadow:0 0 10px #ffcf55,0 0 25px #9d49ff;animation:none;cursor:pointer}
 @keyframes snvWheelBob{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-5px) rotate(5deg)}}
 #snv-wheel-modal{display:none;position:fixed;inset:0;z-index:100500;background:rgba(3,6,18,.88);backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:16px;overflow-y:auto}
 #snv-wheel-modal.show{display:flex}
@@ -1854,15 +1863,9 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
   <button type="button" class="snv-menu-toggle" id="snv-menu-toggle" title="ម៉ឺនុយ">☰</button>
   <button type="button" class="history-open" id="open-history" title="ប្រវត្តិការទិញ">⟳</button>
   <img class="snv-header-logo" src="./logo.jpg" alt="Game logo">
-</div>
-<div class="snv-welcome" aria-label="សេចក្តីស្វាគមន៍ SNV Game Top-up">
-  <div class="snv-welcome-kicker">SNV GAME TOP-UP</div>
-  <h1>ស្វាគមន៍មកកាន់ SNV TOP-UP</h1>
-  <p>ជ្រើសរើសកញ្ចប់ហ្គេមដែលអ្នកចង់បាន ហើយធ្វើការបញ្ជាទិញបានយ៉ាងងាយស្រួល។</p>
-  <div class="snv-welcome-tags">
-    <span>🎮 កញ្ចប់ហ្គេម</span>
-    <span>⚡ ជ្រើសរើសងាយស្រួល</span>
-    <span>💬 មានជំនួយតាម Telegram</span>
+
+  <div id="snv-header-actions">
+    <!-- ប៊ូតុង Telegram និង Lucky Wheel នឹងដាក់នៅទីនេះ -->
   </div>
 </div>
 <!-- MAIN BANNER: នៅក្រោមសញ្ញាម៉ឺនុយ និង Logo -->
@@ -1943,7 +1946,7 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
   <div class="order-line">Receipt: <span id="extra-receipt" class="order-value"></span></div>  
   <div class="order-line"><span id="extra-order-product"></span></div>  
   <div class="order-line">Amount: <span id="extra-order-amount" class="order-value"></span></div>  
-  <div class="order-line">Status: <span id="extra-order-status" class="order-value">awaiting_payment</span></div>  
+  <div class="order-line">ស្ថានភាព៖ <span id="extra-order-status" class="order-value">មិនទាន់បង់ប្រាក់</span></div>  
   <div id="extra-qr-area">  
    <div id="extra-qrcode"></div>  
    <div class="qr-label">SCAN TO PAY - KHQR</div>  
@@ -2043,7 +2046,7 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
  <div class="order-line">លេខបញ្ជាទិញ៖ <span id="receipt-code" class="order-value"></span></div>  
  <div class="order-line">កញ្ចប់៖ <span id="order-product"></span></div>  
  <div class="order-line">តម្លៃ៖ <span id="order-amount" class="order-value"></span></div>  
- <div class="order-line">ស្ថានភាព៖ <span id="order-status" class="order-value">awaiting_payment</span></div>  
+ <div class="order-line">ស្ថានភាព៖ <span id="order-status" class="order-value">មិនទាន់បង់ប្រាក់</span></div>  
  <div class="qr-area" id="qr-area">  
   <div id="qrcode"></div>  
   <div class="qr-label">SCAN TO PAY - KHQR</div>  
@@ -3005,7 +3008,7 @@ async function showPaymentSuccess(result){
         savePendingPurchase(saved);
     }
 
-    byId("order-status").textContent = "PAID ✓";
+    byId("order-status").textContent = paymentStatusKhmer("paid");
     byId("order-status").style.color = "#62e6a5";
 
     byId("qr-area").style.display = "none";
@@ -3037,7 +3040,7 @@ function showPaymentExpired(){
     // Hide the expired QR. The scheduled final verification runs only once.
     stopCountdown();
 
-    byId("order-status").textContent = "QR EXPIRED — FINAL PAYMENT CHECK";
+    byId("order-status").textContent = paymentStatusKhmer("expired");
     byId("order-status").style.color = "#ff8d8d";
     byId("qr-area").style.display = "none";
     byId("manual-check-button").style.display = "none";
@@ -3135,7 +3138,7 @@ async function verifyPayment(manual=false){
                 pendingNow.manualCheckAttempted=true;
                 savePendingPurchase(pendingNow);
             }
-            byId("order-status").textContent="awaiting_payment";
+            byId("order-status").textContent=paymentStatusKhmer("awaiting_payment");
             byId("payment-instruction").textContent="មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
             return false;
         }
@@ -3151,7 +3154,7 @@ async function verifyPayment(manual=false){
 
             if(status){
                 byId("order-status").textContent =
-                    released ? "EXPIRED — RESERVATION RELEASED" : status;
+                    paymentStatusKhmer(released ? "expired" : status);
             }
 
             // ដោះសោការបញ្ជាទិញថ្មីបាន តែពេល Server បញ្ជាក់ released=true ប៉ុណ្ណោះ
@@ -3330,7 +3333,7 @@ async function restorePendingPurchase(){
             : "-";
 
     byId("order-status").textContent =
-        p.status || "awaiting_payment";
+        paymentStatusKhmer(p.status || "awaiting_payment");
 
     byId("qr-area").style.display = "none";
     byId("order-box").style.display = "block";
@@ -3520,7 +3523,7 @@ async function createPayment(productId, button, product){
                 : "-";
 
         byId("order-status").textContent =
-            p.payment_status || "awaiting_payment";
+            paymentStatusKhmer(p.payment_status || "awaiting_payment");
 
         byId("order-status").style.color = "#62e6a5";
         byId("qr-area").style.display = "block";
@@ -3684,7 +3687,7 @@ function renderPurchaseHistory(purchases){
         const status = document.createElement("div");
         status.className =
             "history-item-line history-item-status";
-        status.textContent = "PAID ✓";
+        status.textContent = paymentStatusKhmer("paid");
 
         item.append(title, receipt, price, date, status);
 
@@ -3950,7 +3953,7 @@ function renderCustomerCorrection(purchase) {
     amount.textContent = "តម្លៃ៖ " + (Number.isFinite(n)
         ? n.toFixed(2) + " " + (purchase.currency || "USD") : "-");
     const paid = document.createElement("div");
-    paid.textContent = "ស្ថានភាព៖ PAID ✓";
+    paid.textContent = "ស្ថានភាព៖ " + paymentStatusKhmer("paid");
     paid.style.color = "#62e6a5";
     summary.append(title, receipt, amount, paid);
 
@@ -4398,10 +4401,7 @@ function formatEventTime(ms) {
 </div>
 
 
-<div id="snv-wheel-float">
- <button id="snv-wheel-launch" type="button" aria-label="បើក Lucky Wheel" title="Lucky Wheel">🎡</button>
-</div>
-<div id="snv-wheel-modal" role="dialog" aria-modal="true" aria-label="SNV Lucky Wheel">
+<
  <div id="snv-wheel-card">
   <button id="snv-wheel-close" type="button" aria-label="បិទ">×</button>
   <div class="snv-wheel-heading">🎡 LUCKY WHEEL</div>
@@ -4574,30 +4574,25 @@ function formatEventTime(ms) {
  setGuestVisible(false);
 })();
 </script>
+<div id="snv-header-actions">
 
-<div id="snv-telegram-float">
-
+  <div id="snv-telegram-float">
     <div id="snv-telegram-menu">
-
-        <a href="https://t.me/SNV_THESPIKE"
-           target="_blank"
-           rel="noopener"
-           data-label="ក្រុមសហគមន៍">
-            <img src="telegram-logo.png" alt="Telegram Group">
-        </a>
-
-        <a href="https://t.me/sokenav04"
-           target="_blank"
-           rel="noopener"
-           data-label="Telegram ផ្ទាល់ខ្លួន">
-            <img src="telegram-logo.png" alt="Personal Telegram">
-        </a>
-
+      <a href="https://t.me/SNV_THESPIKE" target="_blank" rel="noopener" data-label="ក្រុមសហគមន៍">
+        <img src="telegram-logo.png" alt="Telegram Group">
+      </a>
+      <a href="https://t.me/sokenav04" target="_blank" rel="noopener" data-label="Telegram ផ្ទាល់ខ្លួន">
+        <img src="telegram-logo.png" alt="Personal Telegram">
+      </a>
     </div>
-
     <button id="snv-telegram-main" type="button">
-        <img src="telegram-logo.png" alt="Telegram">
+      <img src="telegram-logo.png" alt="Telegram">
     </button>
+  </div>
+
+  <div id="snv-wheel-float">
+    <button id="snv-wheel-launch" type="button" aria-label="បើក Lucky Wheel" title="Lucky Wheel">🎡</button>
+  </div>
 
 </div>
 
