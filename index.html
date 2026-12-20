@@ -352,6 +352,15 @@ byId("extra-buy-modal").classList.remove("show");
 document.body.style.overflow="";
 }
 function extraClosePayment(){
+    const pending = extraGetPending();
+    if (pending && pending.purchaseId === extraPurchaseId) {
+        const expiryMs = pending.expiresAt ? new Date(pending.expiresAt).getTime() : NaN;
+        // Remember dismissal only after the QR has expired. Keep payment tracking intact.
+        if (pending.status === "expired" || (Number.isFinite(expiryMs) && Date.now() >= expiryMs)) {
+            pending.panelDismissed = true;
+            extraSavePending(pending);
+        }
+    }
     byId("extra-payment-box").style.display = "none";
     document.body.classList.remove("extra-payment-open");
 }
@@ -815,8 +824,16 @@ function extraRestorePending(){
     if(manualBtn){manualBtn.disabled=extraManualCheckAttempted;manualBtn.style.display=(!extraPaid && p.status!=="expired" && !extraManualCheckAttempted && Date.now()<new Date(extraExpiry).getTime())?"block":"none";}
 
     byId("extra-done-button").style.display=extraPaid?"block":"none";
-    byId("extra-payment-box").style.display="block";
-    document.body.classList.add("extra-payment-open");
+    const restoreExpiryMs = p.expiresAt ? new Date(p.expiresAt).getTime() : NaN;
+    const expiredPanelWasDismissed = p.panelDismissed === true &&
+        (p.status === "expired" ||
+         (Number.isFinite(restoreExpiryMs) && Date.now() >= restoreExpiryMs));
+    byId("extra-payment-box").style.display=expiredPanelWasDismissed?"none":"block";
+    if(expiredPanelWasDismissed){
+        document.body.classList.remove("extra-payment-open");
+    }else{
+        document.body.classList.add("extra-payment-open");
+    }
     byId("extra-receipt").textContent=p.receiptCode||"-";
 
     let productText="-";
@@ -3258,7 +3275,17 @@ function finishExpiredPurchase(serverConfirmed){
 // ដើម្បីកុំឱ្យវាត្រឡប់មកវិញក្រោយ Refresh។ ការបញ្ជាទិញមិនទាន់ផុតកំណត់
 // និងការទូទាត់ជោគជ័យ មិនត្រូវបានលុបចោលទេ។
 function closeOrderPanel(){
-    // Hiding the panel must not cancel payment tracking or delete the purchase.
+    // After expiry, remember that the customer dismissed the expired panel.
+    // Keep the pending purchase and its final verification state intact.
+    const pending = getPendingPurchase();
+    if(pending && pending.purchaseId === currentPurchaseId){
+        const expiryTime = pending.expiresAt ? new Date(pending.expiresAt).getTime() : NaN;
+        if(pending.status === "expired" ||
+           (Number.isFinite(expiryTime) && Date.now() >= expiryTime)){
+            pending.panelDismissed = true;
+            savePendingPurchase(pending);
+        }
+    }
     const orderBox = byId("order-box");
     if(orderBox) orderBox.style.display = "none";
 }function scheduleNextVerification(delayOverride){
@@ -3374,7 +3401,11 @@ async function restorePendingPurchase(){
         paymentStatusKhmer(p.status || "awaiting_payment");
 
     byId("qr-area").style.display = "none";
-    byId("order-box").style.display = "block";
+    const expiryForRestore = p.expiresAt ? new Date(p.expiresAt).getTime() : NaN;
+    const expiredPanelWasDismissed = p.panelDismissed === true &&
+        (p.status === "expired" ||
+         (Number.isFinite(expiryForRestore) && Date.now() >= expiryForRestore));
+    byId("order-box").style.display = expiredPanelWasDismissed ? "none" : "block";
     manualCheckAttempted=p.manualCheckAttempted===true;
     const restoreManualBtn=byId("manual-check-button");
     if(restoreManualBtn){restoreManualBtn.disabled=true;restoreManualBtn.style.display="none";}
