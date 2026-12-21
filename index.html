@@ -1818,7 +1818,7 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
 .snv-wheel-heading{font-weight:900;font-size:23px;letter-spacing:1px;color:#ffe18a;text-shadow:0 2px 12px #ff9f2e;margin:4px 35px 2px}
 .snv-wheel-sub{font-size:12px;color:#c9c5e7;margin-bottom:12px}
 #snv-wheel-stage{position:relative;width:min(82vw,330px);aspect-ratio:1;margin:8px auto 16px;filter:drop-shadow(0 8px 18px #0009)}
-#snv-wheel-pointer{position:absolute;z-index:4;left:50%;top:-8px;transform:translateX(-50%);width:0;height:0;border-left:17px solid transparent;border-right:17px solid transparent;border-top:0;border-bottom:34px solid #fff1a8;filter:drop-shadow(0 2px 4px #000);}
+#snv-wheel-pointer{position:absolute;z-index:4;left:50%;top:-8px;transform:translateX(-50%);width:0;height:0;border-left:17px solid transparent;border-right:17px solid transparent;border-top:34px solid #fff1a8;border-bottom:0;filter:drop-shadow(0 2px 4px #000);}
 #snv-wheel-rotor{position:absolute;inset:8px;border-radius:50%;border:8px solid #f8d77c;background:conic-gradient(#e94e74 0deg 60deg,#773fe0 60deg 120deg,#168fc2 120deg 180deg,#16a879 180deg 240deg,#e59a24 240deg 300deg,#bd3fa7 300deg 360deg);box-shadow:inset 0 0 0 3px #fff8,0 0 0 4px #8a5a17;transition:transform 5.2s cubic-bezier(.10,.72,.08,1);overflow:hidden}
 .snv-wheel-label{position:absolute;left:50%;top:50%;width:92px;margin-left:-46px;margin-top:-12px;font-size:12px;line-height:1.2;font-weight:900;text-shadow:0 2px 3px #000;text-align:center;color:#fff;transform:rotate(var(--a)) translateY(-104px) rotate(calc(-1 * var(--a)))}
 #snv-wheel-hub{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;border:5px solid #fff0b0;background:radial-gradient(circle,#fff5bd,#f3a51e 60%,#8e3f09);display:grid;place-items:center;color:#552500;font-weight:1000;font-size:13px;box-shadow:0 0 16px #ffd66b}
@@ -4689,6 +4689,8 @@ function formatEventTime(ms) {
  }
  freeBtn.addEventListener('click',()=>spin('free'));
  keyBtn.addEventListener('click',()=>spin('key'));
+ // Keep the displayed cooldown countdown moving every second without server polling.
+ setInterval(()=>{if(wheelUser)renderStatus();},1000);
  setGuestVisible(false);
 })();
 </script>
