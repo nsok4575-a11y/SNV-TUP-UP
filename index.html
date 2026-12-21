@@ -410,7 +410,7 @@ function extraStartCountdown(){
             byId("extra-order-status").textContent="កំពុងផ្ទៀងផ្ទាត់...";
             byId("extra-countdown").textContent="ផុតកំណត់";
             byId("extra-payment-note").textContent=
-                "QR បានផុតកំណត់។ ប្រព័ន្ធកំពុងបន្តផ្ទៀងផ្ទាត់ការទូទាត់តាម Bakong។";
+                "QR បានផុតកំណត់។ សូមរង់ចាំ ៥ នាទីទៀត ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ចុងក្រោយតែមួយលើក។";
             return false;
         }
 
@@ -434,9 +434,9 @@ async function extraVerify(manual=false){
         if(savedManual?.purchaseId===extraPurchaseId){savedManual.manualCheckAttempted=true;extraSavePending(savedManual);}
         const btn=byId("extra-manual-check-button");
         if(btn){btn.disabled=true;btn.style.display="none";}
-    }else if(Date.now()<expiryMs){
-        return null;
-    }
+    }else if(Date.now() < expiryMs + (5 * 60 * 1000)){
+    return null;
+}
 
     extraChecking=true;
 
@@ -558,30 +558,24 @@ function extraScheduleVerify(){
         return;
     }
 
-    const expiryMs=new Date(extraExpiry).getTime();
+    const expiryMs = new Date(extraExpiry).getTime();
     if(!Number.isFinite(expiryMs)) return;
 
-    // កំណត់ពេលហៅ Function ត្រឹមពេល QR ផុតកំណត់ (មិនមែនមុន ៦០ វិនាទីទេ)។
-    const delay=Math.max(0,expiryMs-Date.now());
+    // រង់ចាំ ៥ នាទីក្រោយ QR ផុតកំណត់
+    const finalVerifyAt = expiryMs + (5 * 60 * 1000);
+    const delay = Math.max(0, finalVerifyAt - Date.now());
 
-    extraVerifyTimer=setTimeout(async function(){
-        extraVerifyTimer=null;
+    extraVerifyTimer = setTimeout(async function(){
+        extraVerifyTimer = null;
+
         if(!extraPurchaseId || extraPaid) return;
 
-        const pending=extraGetPending();
-        if(pending?.purchaseId===extraPurchaseId &&
-           pending.verificationAttempted!==true){
-            // កត់សញ្ញាមុនហៅ Server ដើម្បីការពារការហៅស្ទួនពី Browser ដូចគ្នា។
-            pending.verificationAttempted=true;
-            extraSavePending(pending);
-        }
-
-        // Backend ជាអ្នកធានាថា Bakong ត្រូវបានហៅតែមួយលើកប៉ុណ្ណោះ។
-        // បើ Refresh ក្រោយបានផ្ទៀងផ្ទាត់រួច ការហៅនេះគ្រាន់តែអានស្ថានភាព មិនហៅ Bakong ឡើងវិញទេ។
+        // ហៅការផ្ទៀងផ្ទាត់ចុងក្រោយ
+        // Backend ជាអ្នកគ្រប់គ្រងការហៅ Bakong តែមួយលើក
         await extraVerify();
-    },delay);
-}
 
+    }, delay);
+}
 function extraStartVerify(id,expiry){
     extraStopTimers();
 
@@ -761,9 +755,8 @@ game_reference_code:securityCode,
         byId("extra-qr-area").style.display="block";
         byId("extra-done-button").style.display="none";
 
-        byId("extra-payment-note").textContent=
-            "សូមស្កេន KHQR ក្នុងរយៈពេល ៦០ វិនាទី។ ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ចុងក្រោយតែមួយលើក នៅពេល QR ផុតកំណត់។";
-
+      byId("extra-payment-note").textContent=
+    "សូមស្កេន KHQR ក្នុងរយៈពេល ៩០ វិនាទី។ បន្ទាប់ពី QR ផុតកំណត់ ប្រព័ន្ធនឹងរង់ចាំ ៥ នាទី រួចផ្ទៀងផ្ទាត់ចុងក្រោយតែមួយលើក។";
         byId("extra-game-info").textContent=
             "Game UID: "+uid+" | Game Email: "+email;
 
@@ -772,8 +765,7 @@ game_reference_code:securityCode,
         extraCloseBuy();
 
         const expiry=pay.expires_at ||
-            new Date(Date.now()+Number(pay.expires_in_seconds||60)*1000).toISOString();
-
+    new Date(Date.now()+Number(pay.expires_in_seconds||90)*1000).toISOString();
         extraSavePending({
             purchaseId:p.id,
             receiptCode:p.receipt_code||"",
