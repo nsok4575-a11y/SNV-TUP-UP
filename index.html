@@ -4582,12 +4582,52 @@ function formatEventTime(ms) {
   if(keyBtn){keyBtn.textContent='KEY SPIN · '+balance+' KEY';keyBtn.disabled=busy||balance<1;}
   if(freeBtn)freeBtn.disabled=busy||!ready;
  }
- async function refreshWheelStatus(){
+ async function refreshWheelStatus(silent=false){
   if(!guest){await loadGuest();return;}
   try{
    const data=await guestRequest({action:'login',device_token:localStorage.getItem(TOKEN_KEY)});
    guest=data.guest;wheelUser=data.wheel_user;renderStatus();
-  }catch(err){status.textContent='⚠️ មិនអាចផ្ទៀងផ្ទាត់ Guest Account បានទេ។';}
+  }catch(err){
+   console.error('Lucky Wheel status refresh error:',err);
+   if(!silent)status.textContent='⚠️ មិនអាចផ្ទៀងផ្ទាត់ Guest Account បានទេ។';
+  }
+ }
+
+ // Supabase FunctionsHttpError keeps the actual HTTP Response in error.context.
+ // Read its JSON body so the database/Edge Function error is not hidden.
+ async function getFunctionErrorMessage(error){
+  const context=error?.context;
+  let payload=null;
+  let rawText='';
+  if(context && typeof context.clone==='function'){
+   try{
+    const responseCopy=context.clone();
+    const contentType=responseCopy.headers?.get('content-type')||'';
+    if(contentType.includes('application/json')) payload=await responseCopy.json();
+    else rawText=await responseCopy.text();
+   }catch(readError){
+    console.warn('Could not read Lucky Wheel error response:',readError);
+   }
+  }
+  const parts=[];
+  if(payload){
+   if(payload.error)parts.push(String(payload.error));
+   if(payload.message && payload.message!==payload.error)parts.push(String(payload.message));
+   const d=payload.debug;
+   if(d){
+    if(d.message)parts.push('DB: '+String(d.message));
+    if(d.code)parts.push('Code: '+String(d.code));
+    if(d.details)parts.push('Details: '+String(d.details));
+    if(d.hint)parts.push('Hint: '+String(d.hint));
+   }
+   if(payload.code && !payload.debug?.code)parts.push('Code: '+String(payload.code));
+   if(payload.details && !payload.debug?.details)parts.push('Details: '+String(payload.details));
+   if(payload.hint && !payload.debug?.hint)parts.push('Hint: '+String(payload.hint));
+  }
+  if(rawText)parts.push(rawText.slice(0,1200));
+  if(context?.status)parts.push('HTTP '+context.status);
+  if(parts.length)return parts.join(' | ');
+  return error?.message||'Spin request failed';
  }
  async function openWheel(){modal.classList.add('show');document.body.style.overflow='hidden';await loadGuest();}
  function closeWheel(){if(busy)return;modal.classList.remove('show');document.body.style.overflow='';}
@@ -4623,9 +4663,19 @@ function formatEventTime(ms) {
   if(!guest||!token){status.textContent='សូមបង្កើត Guest Account ជាមុនសិន។';setGuestVisible(false);return;}
   setBusy(true);status.textContent='កំពុងផ្ញើសំណើទៅ Server...';
   try{
-   const {data,error}=await supabaseClient.functions.invoke('snv-wheel-spin',{body:{device_token:token,spin_type:type,request_id:crypto.randomUUID()}});
-   if(error)throw new Error(error.message||'Spin request failed');
-   if(!data||data.success!==true)throw new Error(data?.message||data?.error||'មិនអាចបង្វិលបានទេ។');
+   if(typeof supabaseClient==='undefined')throw new Error('មិនអាចភ្ជាប់ Supabase បានទេ។');
+   const requestId=crypto.randomUUID();
+   const {data,error}=await supabaseClient.functions.invoke('snv-wheel-spin',{
+    body:{device_token:token,spin_type:type,request_id:requestId}
+   });
+   if(error){
+    console.error('Lucky Wheel spin invoke error:',error);
+    throw new Error(await getFunctionErrorMessage(error));
+   }
+   if(!data||data.success!==true){
+    const message=data?.message||data?.error||'មិនអាចបង្វិលបានទេ។';
+    throw new Error(message);
+   }
    const i=resultIndex(data);
    if(i<0)throw new Error('Server មិនបានផ្ញើលេខរង្វាន់ត្រឹមត្រូវមកទេ។');
    const target=(6*360)+(360-(i*60+30));
@@ -4635,7 +4685,7 @@ function formatEventTime(ms) {
    status.textContent='🎉 អបអរសាទរ! អ្នកទទួលបាន៖ '+(data.reward_title||'រង្វាន់');
    if(Number.isInteger(data.key_balance))status.textContent+=' | KEY នៅសល់៖ '+data.key_balance;
   }catch(err){status.textContent='⚠️ '+(err?.message||'មានបញ្ហាក្នុងការបង្វិល។');}
-  finally{setBusy(false);await refreshWheelStatus();}
+  finally{setBusy(false);await refreshWheelStatus(true);}
  }
  freeBtn.addEventListener('click',()=>spin('free'));
  keyBtn.addEventListener('click',()=>spin('key'));
