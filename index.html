@@ -4753,6 +4753,22 @@ function formatEventTime(ms) {
    await new Promise(resolve=>setTimeout(resolve,5350));
    status.textContent='🎉 អបអរសាទរ! អ្នកទទួលបាន៖ '+(data.reward_title||'រង្វាន់');
    if(Number.isInteger(data.key_balance))status.textContent+=' | KEY នៅសល់៖ '+data.key_balance;
+
+   // Grand Prize: fetch the server-assigned account immediately and show it
+   // in the current result flow, without requiring the guest to press History.
+   if(typeof data.prize_round_id==='string' && data.prize_round_id){
+    status.textContent+=' | កំពុងរៀបចំព័ត៌មាន Account រង្វាន់របស់អ្នក...';
+    await loadMyGrandPrizes();
+    const prizeSection=document.getElementById('snv-wheel-prizes');
+    if(prizesList && prizesList.children.length){
+     prizesMessage.textContent='🎉 រង្វាន់ Grand Prize របស់អ្នកត្រូវបានផ្ដល់ជូនដោយស្វ័យប្រវត្តិ។ ព័ត៌មានខាងក្រោមអាចមើលបានតែ Guest ម្ចាស់រង្វាន់ប៉ុណ្ណោះ។';
+     if(prizeSection)prizeSection.scrollIntoView({behavior:'smooth',block:'nearest'});
+     status.textContent='🎉 អ្នកឈ្នះ Grand Prize! ព័ត៌មាន Account ត្រូវបានបង្ហាញខាងក្រោម។';
+    }else{
+     status.textContent='🎉 អ្នកឈ្នះ Grand Prize! ប៉ុន្តែប្រព័ន្ធមិនទាន់អាចទាញយកព័ត៌មាន Account បានទេ។ សូមពិនិត្យ Prize History ម្ដងទៀត។';
+     if(prizeSection)prizeSection.scrollIntoView({behavior:'smooth',block:'nearest'});
+    }
+   }
   }catch(err){status.textContent='⚠️ '+(err?.message||'មានបញ្ហាក្នុងការបង្វិល។');}
   finally{setBusy(false);await refreshWheelStatus(true);await loadMyGrandPrizes();}
  }
