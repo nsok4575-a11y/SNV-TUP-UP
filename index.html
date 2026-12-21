@@ -4516,6 +4516,12 @@ function formatEventTime(ms) {
    <button class="snv-wheel-action" id="snv-wheel-key" type="button">KEY SPIN</button>
   </div>
   <div id="snv-wheel-note">FREE SPIN៖ មួយដងក្នុង 24 ម៉ោង។ KEY SPIN៖ ប្រើសោ 1 សម្រាប់ 1 ដង។</div>
+  <section id="snv-wheel-prizes" style="margin-top:18px;padding:14px;border:1px solid #465574;border-radius:14px;background:rgba(22,32,52,.92);">
+   <div style="font-size:18px;font-weight:700;margin-bottom:8px;">🎁 ប្រវត្តិរង្វាន់ Grand Prize របស់ខ្ញុំ</div>
+   <div id="snv-wheel-prizes-message" style="color:#cbd5e1;font-size:13px;margin-bottom:10px;">ចុចប៊ូតុងខាងក្រោម ដើម្បីពិនិត្យរង្វាន់របស់អ្នក។</div>
+   <button id="snv-wheel-prizes-refresh" type="button" style="background:#2864b8;margin-bottom:10px;">ពិនិត្យប្រវត្តិរង្វាន់</button>
+   <div id="snv-wheel-prizes-list"></div>
+  </section>
   </div>
  </div>
 </div>
@@ -4536,6 +4542,9 @@ function formatEventTime(ms) {
  const country=document.getElementById('snv-wheel-country');
  const content=document.getElementById('snv-wheel-content');
  const welcome=document.getElementById('snv-wheel-guest-welcome');
+ const prizesMessage=document.getElementById('snv-wheel-prizes-message');
+ const prizesList=document.getElementById('snv-wheel-prizes-list');
+ const prizesRefresh=document.getElementById('snv-wheel-prizes-refresh');
  if(!modal||!launch||!rotor||!status)return;
  const TOKEN_KEY='snv_wheel_guest_device_token_v1';
  const order=['reduce_6h','key_1','reduce_10h','grand_prize','key_3','reduce_18h'];
@@ -4566,7 +4575,7 @@ function formatEventTime(ms) {
   try{
    const data=await guestRequest({action:'login',device_token:token});
    guest=data.guest;wheelUser=data.wheel_user;
-   setGuestVisible(true);renderStatus();return true;
+   setGuestVisible(true);renderStatus();await loadMyGrandPrizes();return true;
   }catch(err){
    localStorage.removeItem(TOKEN_KEY);guest=null;wheelUser=null;setGuestVisible(false);
    guestMessage.textContent='មិនអាចរកគណនី Guest ចាស់បានទេ។ សូមបង្កើត Guest ថ្មី។';
@@ -4592,6 +4601,66 @@ function formatEventTime(ms) {
    if(!silent)status.textContent='⚠️ មិនអាចផ្ទៀងផ្ទាត់ Guest Account បានទេ។';
   }
  }
+
+ async function loadMyGrandPrizes(){
+  if(!prizesMessage||!prizesList)return;
+  const token=localStorage.getItem(TOKEN_KEY);
+  if(!guest||!token){
+   prizesMessage.textContent='សូមចូល Guest Account ជាមុនសិន។';
+   prizesList.replaceChildren();
+   return;
+  }
+  if(prizesRefresh)prizesRefresh.disabled=true;
+  prizesMessage.textContent='កំពុងទាញយកប្រវត្តិរង្វាន់...';
+  prizesList.replaceChildren();
+  try{
+   const data=await guestRequest({action:'my_prizes',device_token:token});
+   const prizes=Array.isArray(data.prizes)?data.prizes:[];
+   if(!prizes.length){
+    prizesMessage.textContent='មិនទាន់មានគណនី Grand Prize ដែលបានផ្ដល់ឱ្យអ្នកទេ។';
+    return;
+   }
+   prizesMessage.textContent='រកឃើញរង្វាន់ Grand Prize ចំនួន '+prizes.length+'។ ព័ត៌មាននេះអាចមើលបានតែ Guest ដែលជាម្ចាស់រង្វាន់ប៉ុណ្ណោះ។';
+   prizes.forEach((prize,index)=>{
+    const card=document.createElement('article');
+    card.style.cssText='margin-top:12px;padding:13px;border:1px solid #53627d;border-radius:12px;background:#111c30;';
+    const heading=document.createElement('div');
+    heading.textContent='🎉 Grand Prize #'+(index+1);
+    heading.style.cssText='font-weight:700;font-size:16px;margin-bottom:10px;';
+    card.appendChild(heading);
+    const fields=[['Gmail',prize.gmail],['Password',prize.password],['Security Code',prize.security_code]];
+    fields.forEach(([label,value])=>{
+     const wrap=document.createElement('div');
+     wrap.style.cssText='margin:9px 0;padding:9px;background:#202d45;border-radius:8px;overflow-wrap:anywhere;';
+     const name=document.createElement('div');name.textContent=label;name.style.cssText='font-size:12px;color:#aebbd0;margin-bottom:4px;';
+     const val=document.createElement('div');val.textContent=String(value??'');val.style.cssText='font-size:15px;font-weight:600;user-select:text;';
+     const copy=document.createElement('button');copy.type='button';copy.textContent='ចម្លង '+label;copy.style.cssText='width:auto;margin-top:7px;padding:7px 12px;background:#2864b8;font-size:12px;';
+     copy.addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(String(value??''));copy.textContent='បានចម្លង ✓';}
+      catch(e){copy.textContent='មិនអាចចម្លងបាន';}
+     });
+     wrap.append(name,val,copy);card.appendChild(wrap);
+    });
+    const images=Array.isArray(prize.images)?prize.images:[];
+    if(images.length){
+     const imageTitle=document.createElement('div');imageTitle.textContent='រូបភាពគណនី';imageTitle.style.cssText='font-weight:700;margin:12px 0 7px;';card.appendChild(imageTitle);
+     const gallery=document.createElement('div');gallery.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;';
+     images.slice(0,5).forEach(url=>{
+      const img=document.createElement('img');img.src=url;img.alt='Grand Prize account image';img.loading='lazy';img.style.cssText='width:100%;height:auto;max-height:240px;object-fit:contain;border-radius:8px;background:#0b1220;';gallery.appendChild(img);
+     });
+     card.appendChild(gallery);
+    }
+    const date=document.createElement('div');date.textContent='ថ្ងៃឈ្នះ៖ '+(prize.created_at?new Date(prize.created_at).toLocaleString('km-KH',{timeZone:'Asia/Phnom_Penh'}):'-');date.style.cssText='font-size:12px;color:#aebbd0;margin-top:12px;';card.appendChild(date);
+    prizesList.appendChild(card);
+   });
+  }catch(err){
+   console.error('Grand Prize history error:',err);
+   prizesMessage.textContent='⚠️ មិនអាចទាញយកប្រវត្តិរង្វាន់បានទេ៖ '+(err?.message||'សូមព្យាយាមម្ដងទៀត។');
+  }finally{
+   if(prizesRefresh)prizesRefresh.disabled=false;
+  }
+ }
+ if(prizesRefresh)prizesRefresh.addEventListener('click',loadMyGrandPrizes);
 
  // Supabase FunctionsHttpError keeps the actual HTTP Response in error.context.
  // Read its JSON body so the database/Edge Function error is not hidden.
@@ -4645,7 +4714,7 @@ function formatEventTime(ms) {
    const data=await guestRequest({action:'create',player_name,country_code});
    if(!data.device_token)throw new Error('Server មិនបានផ្ញើ Device Token មកទេ។');
    localStorage.setItem(TOKEN_KEY,data.device_token);
-   guest=data.guest;wheelUser=data.wheel_user;setGuestVisible(true);renderStatus();
+   guest=data.guest;wheelUser=data.wheel_user;setGuestVisible(true);renderStatus();await loadMyGrandPrizes();
    status.textContent='សូមស្វាគមន៍ '+guest.player_name+'! អ្នកអាចចាប់ផ្តើមលេងបាន។';
   }catch(err){guestMessage.textContent='⚠️ '+(err?.message||'បង្កើត Guest មិនបានទេ។');}
   finally{submit.disabled=false;}
@@ -4685,7 +4754,7 @@ function formatEventTime(ms) {
    status.textContent='🎉 អបអរសាទរ! អ្នកទទួលបាន៖ '+(data.reward_title||'រង្វាន់');
    if(Number.isInteger(data.key_balance))status.textContent+=' | KEY នៅសល់៖ '+data.key_balance;
   }catch(err){status.textContent='⚠️ '+(err?.message||'មានបញ្ហាក្នុងការបង្វិល។');}
-  finally{setBusy(false);await refreshWheelStatus(true);}
+  finally{setBusy(false);await refreshWheelStatus(true);await loadMyGrandPrizes();}
  }
  freeBtn.addEventListener('click',()=>spin('free'));
  keyBtn.addEventListener('click',()=>spin('key'));
