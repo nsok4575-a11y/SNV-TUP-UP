@@ -4083,9 +4083,16 @@ async function pollPendingCorrections() {
         const purchases = Array.isArray(data.purchases) ? data.purchases : [];
         const pending = purchases.find(p => {
             if (!p || p.payment_status !== "paid" || !p.correction) return false;
-            const expiry = Date.parse(p.correction.expires_at || "");
-            return Number.isFinite(expiry) && expiry > Date.now() &&
-                correctionKeyFor(p) !== dismissedCorrectionKey;
+            const expiryValue = p.correction.expires_at;
+
+const notExpired = !expiryValue ||
+    (
+        Number.isFinite(Date.parse(expiryValue)) &&
+        Date.parse(expiryValue) > Date.now()
+    );
+
+return notExpired &&
+    correctionKeyFor(p) !== dismissedCorrectionKey;
         });
 
         if (pending) {
