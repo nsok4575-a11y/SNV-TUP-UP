@@ -18,6 +18,7 @@ const EXTRA_CATEGORIES = [
     "🏆 LEAGUE"
 ];
 
+
 const EXTRA_PENDING_KEY = "snv_extra_pending_purchase_v1";
 
 let extraProducts = [];
@@ -4483,7 +4484,8 @@ function formatEventTime(ms) {
  <div class="snv-grand-prize-popup-card">
   <button id="snv-grand-prize-popup-close" type="button" aria-label="បិទ">×</button>
   <div class="snv-grand-prize-popup-title" id="snv-grand-prize-popup-title">🎉 អបអរសាទរ! អ្នកឈ្នះ GRAND PRIZE!</div>
-  <div class="snv-grand-prize-popup-sub">នេះជាព័ត៌មាន Account រង្វាន់របស់អ្នក។ សូមរក្សាទុកជាសម្ងាត់។</div>
+  <div class="snv-grand-prize-popup-sub">សូមចុចប៊ូតុងខាងក្រោម ដើម្បីទទួលព័ត៌មាន Account រង្វាន់របស់អ្នក។</div>
+  <button id="snv-grand-prize-receive" type="button" style="display:block;width:100%;padding:13px;margin:10px 0 14px;border:0;border-radius:12px;background:linear-gradient(135deg,#16a879,#08734e);color:#fff;font-weight:900;font-size:15px;">ទទួលព័ត៌មាន Account</button>
   <div id="snv-grand-prize-popup-content"></div>
  </div>
 </div>
@@ -4535,10 +4537,14 @@ function formatEventTime(ms) {
    <button class="snv-wheel-action" id="snv-wheel-key" type="button">KEY SPIN</button>
   </div>
   <div id="snv-wheel-note">FREE SPIN៖ មួយដងក្នុង 24 ម៉ោង។ KEY SPIN៖ ប្រើសោ 1 សម្រាប់ 1 ដង។</div>
-  <section id="snv-wheel-prizes" style="margin-top:18px;padding:14px;border:1px solid #465574;border-radius:14px;background:rgba(22,32,52,.92);">
-   <div style="font-size:18px;font-weight:700;margin-bottom:8px;">🎁 ប្រវត្តិរង្វាន់ Grand Prize របស់ខ្ញុំ</div>
-   <div id="snv-wheel-prizes-message" style="color:#cbd5e1;font-size:13px;margin-bottom:10px;">ចុចប៊ូតុងខាងក្រោម ដើម្បីពិនិត្យរង្វាន់របស់អ្នក។</div>
-   <button id="snv-wheel-prizes-refresh" type="button" style="background:#2864b8;margin-bottom:10px;">ពិនិត្យប្រវត្តិរង្វាន់</button>
+  <section id="snv-wheel-public-info" style="margin-top:18px;padding:14px;border:1px solid #465574;border-radius:14px;background:rgba(22,32,52,.92);text-align:left;">
+   <div style="font-size:17px;font-weight:800;margin-bottom:8px;color:#ffe18a;">🏆 អ្នកឈ្នះ Grand Prize ថ្មីៗ</div>
+   <div id="snv-wheel-stock-message" style="font-size:13px;margin-bottom:10px;color:#ffb4b4;">កំពុងពិនិត្យស្តុក...</div>
+   <div id="snv-wheel-public-winners" style="font-size:13px;color:#e5e7eb;">កំពុងទាញយកបញ្ជីអ្នកឈ្នះ...</div>
+  </section>
+  <section id="snv-wheel-prizes" hidden style="display:none!important;">
+   <div id="snv-wheel-prizes-message"></div>
+   <button id="snv-wheel-prizes-refresh" type="button">ពិនិត្យប្រវត្តិរង្វាន់</button>
    <div id="snv-wheel-prizes-list"></div>
   </section>
   </div>
@@ -4567,10 +4573,14 @@ function formatEventTime(ms) {
  const grandPrizePopup=document.getElementById('snv-grand-prize-popup');
  const grandPrizePopupContent=document.getElementById('snv-grand-prize-popup-content');
  const grandPrizePopupClose=document.getElementById('snv-grand-prize-popup-close');
+ const grandPrizeReceive=document.getElementById('snv-grand-prize-receive');
+ const stockMessage=document.getElementById('snv-wheel-stock-message');
+ const publicWinners=document.getElementById('snv-wheel-public-winners');
  if(!modal||!launch||!rotor||!status)return;
  const TOKEN_KEY='snv_wheel_guest_device_token_v1';
  const order=['reduce_6h','key_1','reduce_10h','grand_prize','key_3','reduce_18h'];
  let busy=false, guest=null, wheelUser=null;
+ let grandPrizeStockAvailable=false, publicInfoLoaded=false, privatePrizeLoaded=false;
  function formatRemaining(value){
   if(!value)return 'អាចបង្វិលបាន';
   const ms=new Date(value).getTime()-Date.now();
@@ -4597,7 +4607,7 @@ function formatEventTime(ms) {
   try{
    const data=await guestRequest({action:'login',device_token:token});
    guest=data.guest;wheelUser=data.wheel_user;
-   setGuestVisible(true);renderStatus();await loadMyGrandPrizes();return true;
+   setGuestVisible(true);renderStatus();await loadPublicInfo();return true;
   }catch(err){
    localStorage.removeItem(TOKEN_KEY);guest=null;wheelUser=null;setGuestVisible(false);
    guestMessage.textContent='មិនអាចរកគណនី Guest ចាស់បានទេ។ សូមបង្កើត Guest ថ្មី។';
@@ -4610,8 +4620,48 @@ function formatEventTime(ms) {
   if(keyCount)keyCount.textContent=balance.toLocaleString('en-US');
   if(freeTime)freeTime.textContent=formatRemaining(wheelUser.free_spin_available_at);
   const ready=!wheelUser.free_spin_available_at||new Date(wheelUser.free_spin_available_at).getTime()<=Date.now();
-  if(keyBtn){keyBtn.textContent='KEY SPIN · '+balance+' KEY';keyBtn.disabled=busy||balance<1;}
-  if(freeBtn)freeBtn.disabled=busy||!ready;
+  if(keyBtn){keyBtn.textContent='KEY SPIN · '+balance+' KEY';keyBtn.disabled=busy||balance<1||!publicInfoLoaded||!grandPrizeStockAvailable;}
+  if(freeBtn)freeBtn.disabled=busy||!ready||!publicInfoLoaded||!grandPrizeStockAvailable;
+ }
+ async function loadPublicInfo(){
+  publicInfoLoaded=false;
+  grandPrizeStockAvailable=false;
+  if(freeBtn)freeBtn.disabled=true;
+  if(keyBtn)keyBtn.disabled=true;
+  if(stockMessage)stockMessage.textContent='កំពុងពិនិត្យស្តុក Grand Prize...';
+  if(publicWinners)publicWinners.textContent='កំពុងទាញយកបញ្ជីអ្នកឈ្នះ...';
+  try{
+   const data=await guestRequest({action:'public_info'});
+   grandPrizeStockAvailable=data.grand_prize_stock?.available===true;
+   publicInfoLoaded=true;
+   const count=Number(data.grand_prize_stock?.available_count)||0;
+   if(stockMessage){
+    stockMessage.textContent=grandPrizeStockAvailable
+     ? '✅ មាន Account Grand Prize នៅសល់ចំនួន '+count+'។ អាចបង្វិលបាន។'
+     : '⛔ Grand Prize អស់ស្តុកហើយ។ FREE SPIN និង KEY SPIN ត្រូវបានផ្អាកជាបណ្ដោះអាសន្ន។';
+    stockMessage.style.color=grandPrizeStockAvailable?'#9fe8ce':'#ffb4b4';
+   }
+   const winners=Array.isArray(data.winners)?data.winners:[];
+   if(publicWinners){
+    publicWinners.replaceChildren();
+    if(!winners.length){publicWinners.textContent='មិនទាន់មានអ្នកឈ្នះ Grand Prize ទេ។';}
+    else winners.forEach((winner,index)=>{
+     const row=document.createElement('div');
+     row.style.cssText='padding:8px 2px;border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;gap:8px;';
+     const name=document.createElement('strong');name.textContent=(index+1)+'. '+winner.player_name;
+     const date=document.createElement('span');date.style.cssText='font-size:11px;color:#aebbd0;text-align:right;';
+     date.textContent=winner.created_at?new Date(winner.created_at).toLocaleDateString('km-KH',{timeZone:'Asia/Phnom_Penh'}):'';
+     row.append(name,date);publicWinners.appendChild(row);
+    });
+   }
+   renderStatus();
+  }catch(err){
+   console.error('Grand Prize public info error:',err);
+   publicInfoLoaded=false;grandPrizeStockAvailable=false;
+   if(stockMessage)stockMessage.textContent='⚠️ មិនអាចពិនិត្យស្តុកបានទេ។ ប៊ូតុងបង្វិលត្រូវបានបិទដើម្បីសុវត្ថិភាព។';
+   if(publicWinners)publicWinners.textContent='មិនអាចទាញយកបញ្ជីអ្នកឈ្នះបានទេ។';
+   if(freeBtn)freeBtn.disabled=true;if(keyBtn)keyBtn.disabled=true;
+  }
  }
  async function refreshWheelStatus(silent=false){
   if(!guest){await loadGuest();return;}
@@ -4684,12 +4734,33 @@ function formatEventTime(ms) {
  }
  if(prizesRefresh)prizesRefresh.addEventListener('click',loadMyGrandPrizes);
  function openGrandPrizePopup(){
-  if(!grandPrizePopup||!grandPrizePopupContent||!prizesList||!prizesList.children.length)return false;
-  grandPrizePopupContent.replaceChildren(prizesList.children[0].cloneNode(true));
+  if(!grandPrizePopup||!grandPrizePopupContent)return false;
+  grandPrizePopupContent.replaceChildren();
+  if(grandPrizeReceive){grandPrizeReceive.hidden=false;grandPrizeReceive.disabled=false;grandPrizeReceive.textContent='ទទួលព័ត៌មាន Account';}
+  privatePrizeLoaded=false;
   grandPrizePopup.classList.add('show');
   document.body.style.overflow='hidden';
   return true;
  }
+ async function receiveGrandPrizeAccount(){
+  if(!grandPrizePopupContent||!grandPrizeReceive)return;
+  grandPrizeReceive.disabled=true;
+  grandPrizeReceive.textContent='កំពុងទាញយកព័ត៌មាន Account...';
+  await loadMyGrandPrizes();
+  if(prizesList&&prizesList.children.length){
+   grandPrizePopupContent.replaceChildren(prizesList.children[0].cloneNode(true));
+   grandPrizeReceive.hidden=true;
+   privatePrizeLoaded=true;
+  }else{
+   grandPrizeReceive.disabled=false;
+   grandPrizeReceive.textContent='ព្យាយាមទទួលព័ត៌មានម្ដងទៀត';
+   const message=document.createElement('div');
+   message.style.cssText='color:#fecaca;font-size:13px;text-align:center;';
+   message.textContent='មិនទាន់អាចទាញយកព័ត៌មាន Account បានទេ។ សូមសាកល្បងម្ដងទៀត។';
+   grandPrizePopupContent.replaceChildren(message);
+  }
+ }
+ if(grandPrizeReceive)grandPrizeReceive.addEventListener('click',receiveGrandPrizeAccount);
  function closeGrandPrizePopup(){
   if(!grandPrizePopup)return;
   grandPrizePopup.classList.remove('show');
@@ -4750,7 +4821,7 @@ function formatEventTime(ms) {
    const data=await guestRequest({action:'create',player_name,country_code});
    if(!data.device_token)throw new Error('Server មិនបានផ្ញើ Device Token មកទេ។');
    localStorage.setItem(TOKEN_KEY,data.device_token);
-   guest=data.guest;wheelUser=data.wheel_user;setGuestVisible(true);renderStatus();await loadMyGrandPrizes();
+   guest=data.guest;wheelUser=data.wheel_user;setGuestVisible(true);renderStatus();await loadPublicInfo();
    status.textContent='សូមស្វាគមន៍ '+guest.player_name+'! អ្នកអាចចាប់ផ្តើមលេងបាន។';
   }catch(err){guestMessage.textContent='⚠️ '+(err?.message||'បង្កើត Guest មិនបានទេ។');}
   finally{submit.disabled=false;}
@@ -4790,26 +4861,20 @@ function formatEventTime(ms) {
    status.textContent='🎉 អបអរសាទរ! អ្នកទទួលបាន៖ '+(data.reward_title||'រង្វាន់');
    if(Number.isInteger(data.key_balance))status.textContent+=' | KEY នៅសល់៖ '+data.key_balance;
 
-   // Grand Prize: fetch the server-assigned account immediately and show it
-   // in the current result flow, without requiring the guest to press History.
+   // Grand Prize winner sees a private popup first. Credentials are fetched
+   // only after the winner presses the receive-account button.
    if(typeof data.prize_round_id==='string' && data.prize_round_id){
-    status.textContent+=' | កំពុងរៀបចំព័ត៌មាន Account រង្វាន់របស់អ្នក...';
-    await loadMyGrandPrizes();
-    if(prizesList && prizesList.children.length){
-     prizesMessage.textContent='🎉 រង្វាន់ Grand Prize របស់អ្នកត្រូវបានផ្ដល់ជូនដោយស្វ័យប្រវត្តិ។ ព័ត៌មានអាចមើលបានតែ Guest ម្ចាស់រង្វាន់ប៉ុណ្ណោះ។';
-     openGrandPrizePopup();
-     status.textContent='🎉 អ្នកឈ្នះ Grand Prize! ព័ត៌មាន Account ត្រូវបានបង្ហាញក្នុងផ្ទាំង Popup។';
-    }else{
-     status.textContent='🎉 អ្នកឈ្នះ Grand Prize! ប៉ុន្តែប្រព័ន្ធមិនទាន់អាចទាញយកព័ត៌មាន Account បានទេ។ សូមពិនិត្យ Prize History ម្ដងទៀត។';
-    }
+    status.textContent='🎉 អ្នកឈ្នះ Grand Prize! សូមចុចប៊ូតុងក្នុង Popup ដើម្បីទទួលព័ត៌មាន Account។';
+    openGrandPrizePopup();
    }
   }catch(err){status.textContent='⚠️ '+(err?.message||'មានបញ្ហាក្នុងការបង្វិល។');}
-  finally{setBusy(false);await refreshWheelStatus(true);await loadMyGrandPrizes();}
+  finally{setBusy(false);await refreshWheelStatus(true);await loadPublicInfo();}
  }
  freeBtn.addEventListener('click',()=>spin('free'));
  keyBtn.addEventListener('click',()=>spin('key'));
  // Keep the displayed cooldown countdown moving every second without server polling.
  setInterval(()=>{if(wheelUser)renderStatus();},1000);
+ setInterval(()=>{if(modal.classList.contains('show')&&guest&&!busy)loadPublicInfo();},30000);
  setGuestVisible(false);
 })();
 </script>
