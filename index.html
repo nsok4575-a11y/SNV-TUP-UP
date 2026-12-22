@@ -4469,6 +4469,25 @@ function formatEventTime(ms) {
 </div>
 
 
+<style>
+#snv-grand-prize-popup{position:fixed;inset:0;z-index:100500;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.82);backdrop-filter:blur(5px);}
+#snv-grand-prize-popup.show{display:flex;}
+#snv-grand-prize-popup .snv-grand-prize-popup-card{position:relative;width:min(560px,100%);max-height:min(88vh,850px);overflow:auto;padding:20px 16px 16px;border:1px solid #eab308;border-radius:20px;background:linear-gradient(160deg,#172554,#0f172a 58%,#111827);color:#f8fafc;box-shadow:0 24px 80px rgba(0,0,0,.6);}
+#snv-grand-prize-popup .snv-grand-prize-popup-title{text-align:center;font-size:22px;font-weight:800;color:#fde68a;margin:4px 32px 8px;}
+#snv-grand-prize-popup .snv-grand-prize-popup-sub{text-align:center;color:#cbd5e1;font-size:13px;margin-bottom:14px;}
+#snv-grand-prize-popup-close{position:absolute;right:10px;top:8px;width:38px;height:38px;border:0;border-radius:50%;background:#334155;color:white;font-size:26px;cursor:pointer;}
+#snv-grand-prize-popup-content article{margin-top:0!important;}
+#snv-grand-prize-popup-content button{cursor:pointer;}
+</style>
+<div id="snv-grand-prize-popup" role="dialog" aria-modal="true" aria-labelledby="snv-grand-prize-popup-title">
+ <div class="snv-grand-prize-popup-card">
+  <button id="snv-grand-prize-popup-close" type="button" aria-label="បិទ">×</button>
+  <div class="snv-grand-prize-popup-title" id="snv-grand-prize-popup-title">🎉 អបអរសាទរ! អ្នកឈ្នះ GRAND PRIZE!</div>
+  <div class="snv-grand-prize-popup-sub">នេះជាព័ត៌មាន Account រង្វាន់របស់អ្នក។ សូមរក្សាទុកជាសម្ងាត់។</div>
+  <div id="snv-grand-prize-popup-content"></div>
+ </div>
+</div>
+
 <div id="snv-wheel-modal" role="dialog" aria-modal="true" aria-label="SNV Lucky Wheel">
  <div id="snv-wheel-card">
   <button id="snv-wheel-close" type="button" aria-label="បិទ">×</button>
@@ -4545,6 +4564,9 @@ function formatEventTime(ms) {
  const prizesMessage=document.getElementById('snv-wheel-prizes-message');
  const prizesList=document.getElementById('snv-wheel-prizes-list');
  const prizesRefresh=document.getElementById('snv-wheel-prizes-refresh');
+ const grandPrizePopup=document.getElementById('snv-grand-prize-popup');
+ const grandPrizePopupContent=document.getElementById('snv-grand-prize-popup-content');
+ const grandPrizePopupClose=document.getElementById('snv-grand-prize-popup-close');
  if(!modal||!launch||!rotor||!status)return;
  const TOKEN_KEY='snv_wheel_guest_device_token_v1';
  const order=['reduce_6h','key_1','reduce_10h','grand_prize','key_3','reduce_18h'];
@@ -4661,6 +4683,20 @@ function formatEventTime(ms) {
   }
  }
  if(prizesRefresh)prizesRefresh.addEventListener('click',loadMyGrandPrizes);
+ function openGrandPrizePopup(){
+  if(!grandPrizePopup||!grandPrizePopupContent||!prizesList||!prizesList.children.length)return false;
+  grandPrizePopupContent.replaceChildren(prizesList.children[0].cloneNode(true));
+  grandPrizePopup.classList.add('show');
+  document.body.style.overflow='hidden';
+  return true;
+ }
+ function closeGrandPrizePopup(){
+  if(!grandPrizePopup)return;
+  grandPrizePopup.classList.remove('show');
+  document.body.style.overflow=modal.classList.contains('show')?'hidden':'';
+ }
+ if(grandPrizePopupClose)grandPrizePopupClose.addEventListener('click',closeGrandPrizePopup);
+ if(grandPrizePopup)grandPrizePopup.addEventListener('click',e=>{if(e.target===grandPrizePopup)closeGrandPrizePopup();});
 
  // Supabase FunctionsHttpError keeps the actual HTTP Response in error.context.
  // Read its JSON body so the database/Edge Function error is not hidden.
@@ -4759,14 +4795,12 @@ function formatEventTime(ms) {
    if(typeof data.prize_round_id==='string' && data.prize_round_id){
     status.textContent+=' | កំពុងរៀបចំព័ត៌មាន Account រង្វាន់របស់អ្នក...';
     await loadMyGrandPrizes();
-    const prizeSection=document.getElementById('snv-wheel-prizes');
     if(prizesList && prizesList.children.length){
-     prizesMessage.textContent='🎉 រង្វាន់ Grand Prize របស់អ្នកត្រូវបានផ្ដល់ជូនដោយស្វ័យប្រវត្តិ។ ព័ត៌មានខាងក្រោមអាចមើលបានតែ Guest ម្ចាស់រង្វាន់ប៉ុណ្ណោះ។';
-     if(prizeSection)prizeSection.scrollIntoView({behavior:'smooth',block:'nearest'});
-     status.textContent='🎉 អ្នកឈ្នះ Grand Prize! ព័ត៌មាន Account ត្រូវបានបង្ហាញខាងក្រោម។';
+     prizesMessage.textContent='🎉 រង្វាន់ Grand Prize របស់អ្នកត្រូវបានផ្ដល់ជូនដោយស្វ័យប្រវត្តិ។ ព័ត៌មានអាចមើលបានតែ Guest ម្ចាស់រង្វាន់ប៉ុណ្ណោះ។';
+     openGrandPrizePopup();
+     status.textContent='🎉 អ្នកឈ្នះ Grand Prize! ព័ត៌មាន Account ត្រូវបានបង្ហាញក្នុងផ្ទាំង Popup។';
     }else{
      status.textContent='🎉 អ្នកឈ្នះ Grand Prize! ប៉ុន្តែប្រព័ន្ធមិនទាន់អាចទាញយកព័ត៌មាន Account បានទេ។ សូមពិនិត្យ Prize History ម្ដងទៀត។';
-     if(prizeSection)prizeSection.scrollIntoView({behavior:'smooth',block:'nearest'});
     }
    }
   }catch(err){status.textContent='⚠️ '+(err?.message||'មានបញ្ហាក្នុងការបង្វិល។');}
