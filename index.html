@@ -36,6 +36,7 @@ let extraPaid = false;
 let extraManualCheckAttempted = false;
 let extraCreating = false;
 let extraVerifyStarted = 0;
+let extraRealtimeChannel = null;
   function byId(id){return document.getElementById(id)}
 
 // បកប្រែស្ថានភាពសម្រាប់បង្ហាញជាភាសាខ្មែរ ដោយមិនប្ដូរតម្លៃស្ថានភាពក្នុង Database។
@@ -458,6 +459,7 @@ async function extraVerify(manual=false){
             extraPaid=true;
             byId("extra-manual-check-button").style.display="none";
             extraStopTimers();
+            extraUnsubscribeRealtime();
 
             byId("extra-order-status").textContent=paymentStatusKhmer("paid");
             byId("extra-order-status").className="extra-paid";
@@ -577,12 +579,72 @@ function extraScheduleVerify(){
 
     }, delay);
 }
+function extraUnsubscribeRealtime(){
+    if(extraRealtimeChannel && typeof supabaseClient!=="undefined"){
+        try{ supabaseClient.removeChannel(extraRealtimeChannel); }catch(e){
+            console.warn("Extra Realtime unsubscribe:",e);
+        }
+    }
+    extraRealtimeChannel=null;
+}
+
+function extraHandleRealtimePaid(row){
+    if(!row || row.id!==extraPurchaseId || row.payment_status!=="paid") return;
+
+    extraPaid=true;
+    extraStopTimers();
+    extraUnsubscribeRealtime();
+
+    const manualBtn=byId("extra-manual-check-button");
+    if(manualBtn) manualBtn.style.display="none";
+
+    byId("extra-order-status").textContent=paymentStatusKhmer("paid");
+    byId("extra-order-status").className="extra-paid";
+    byId("extra-qr-area").style.display="none";
+    byId("extra-countdown").textContent="បានទូទាត់រួច";
+    byId("extra-payment-note").textContent="ការទូទាត់ត្រូវបានផ្ទៀងផ្ទាត់ជោគជ័យ។";
+    byId("extra-done-button").style.display="block";
+
+    const saved=extraGetPending();
+    if(saved && saved.purchaseId===extraPurchaseId){
+        saved.status="paid";
+        saved.lastVerifyResult=true;
+        saved.lastVerifyAt=Date.now();
+        extraSavePending(saved);
+    }
+
+    extraMsg("ការទូទាត់ជោគជ័យ!","success");
+}
+
+function extraSubscribeRealtime(id){
+    if(!id || typeof supabaseClient==="undefined") return;
+
+    extraUnsubscribeRealtime();
+
+    extraRealtimeChannel=supabaseClient
+        .channel("snv-extra-payment-"+id)
+        .on("postgres_changes",{
+            event:"UPDATE",
+            schema:"public",
+            table:"snv_extra_purchases",
+            filter:"id=eq."+id
+        },(payload)=>{
+            extraHandleRealtimePaid(payload.new);
+        })
+        .subscribe((status)=>{
+            if(status==="CHANNEL_ERROR" || status==="TIMED_OUT"){
+                console.warn("Extra payment Realtime status:",status);
+            }
+        });
+}
+
 function extraStartVerify(id,expiry){
     extraStopTimers();
 
     extraPurchaseId = id;
     extraExpiry = expiry;
     extraPaid = false;
+    extraSubscribeRealtime(id);
     const pending=extraGetPending();
     extraManualCheckAttempted=!!(pending && pending.purchaseId===id && pending.manualCheckAttempted===true);
     const manualBtn=byId("extra-manual-check-button");
