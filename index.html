@@ -1907,6 +1907,12 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
 #snv-wheel-photo-picker.has-image img{display:block}
 #snv-wheel-photo-picker.has-image span{display:none}
 #snv-wheel-photo-input{display:none}
+.snv-wheel-winner-card{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid #ffffff18}
+.snv-wheel-winner-photo{width:68px;height:68px;flex:0 0 68px;border-radius:12px;object-fit:cover;background:#26334c;border:1px solid #ffe18a66}
+.snv-wheel-winner-placeholder{width:68px;height:68px;flex:0 0 68px;border-radius:12px;background:#26334c;border:1px solid #ffe18a66;display:flex;align-items:center;justify-content:center;font-size:28px}
+.snv-wheel-winner-details{min-width:0;display:flex;flex-direction:column;gap:5px}
+.snv-wheel-winner-name{font-size:15px;color:#ffe18a;font-weight:900;overflow-wrap:anywhere}
+.snv-wheel-winner-date{font-size:11px;color:#aebbd0}
 
 #snv-wheel-guest-form input,#snv-wheel-guest-form select{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ffffff35;border-radius:10px;background:#10172d;color:#fff;font-size:14px;outline:none}
 #snv-wheel-guest-submit{border:0;border-radius:11px;padding:13px;background:linear-gradient(135deg,#16a879,#08734e);color:white;font-weight:900;font-size:14px}
@@ -4798,15 +4804,41 @@ function formatEventTime(ms) {
    const winners=Array.isArray(data.winners)?data.winners:[];
    if(publicWinners){
     publicWinners.replaceChildren();
-    if(!winners.length){publicWinners.textContent='មិនទាន់មានអ្នកឈ្នះ Grand Prize ទេ។';}
-    else winners.forEach((winner,index)=>{
+    if(!winners.length){
+     publicWinners.textContent='មិនទាន់មានអ្នកឈ្នះ Grand Prize ទេ។';
+    }else{
+     // Public display: show only the latest winner's name and profile photo.
+     const winner=winners[0];
      const row=document.createElement('div');
-     row.style.cssText='padding:8px 2px;border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;gap:8px;';
-     const name=document.createElement('strong');name.textContent=(index+1)+'. '+winner.player_name;
-     const date=document.createElement('span');date.style.cssText='font-size:11px;color:#aebbd0;text-align:right;';
-     date.textContent=winner.created_at?new Date(winner.created_at).toLocaleDateString('km-KH',{timeZone:'Asia/Phnom_Penh'}):'';
-     row.append(name,date);publicWinners.appendChild(row);
-    });
+     row.className='snv-wheel-winner-card';
+     if(typeof winner.photo_url==='string'&&winner.photo_url.startsWith('http')){
+      const photo=document.createElement('img');
+      photo.className='snv-wheel-winner-photo';
+      photo.src=winner.photo_url;
+      photo.alt='រូបថតអ្នកឈ្នះ Grand Prize';
+      photo.loading='lazy';
+      photo.referrerPolicy='no-referrer';
+      row.appendChild(photo);
+     }else{
+      const placeholder=document.createElement('div');
+      placeholder.className='snv-wheel-winner-placeholder';
+      placeholder.textContent='🏆';
+      row.appendChild(placeholder);
+     }
+     const details=document.createElement('div');
+     details.className='snv-wheel-winner-details';
+     const name=document.createElement('strong');
+     name.className='snv-wheel-winner-name';
+     name.textContent=winner.player_name||'អ្នកឈ្នះ Grand Prize';
+     const date=document.createElement('span');
+     date.className='snv-wheel-winner-date';
+     date.textContent=winner.created_at
+      ? 'ឈ្នះនៅ៖ '+new Date(winner.created_at).toLocaleDateString('km-KH',{timeZone:'Asia/Phnom_Penh'})
+      : 'អ្នកឈ្នះចុងក្រោយ';
+     details.append(name,date);
+     row.appendChild(details);
+     publicWinners.appendChild(row);
+    }
    }
    renderStatus();
   }catch(err){
