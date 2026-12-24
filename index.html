@@ -1,5 +1,6 @@
 <!DOCTYPE html>  <html lang="km">  
 <head>  
+
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1.0">  
 <title>SNV Game Top-up</title>  
@@ -2762,11 +2763,16 @@ async function loadProducts(){
                 p.image_urls.some(url => typeof url === "string" && url.trim());
             const singleImageReady = typeof p.image_url === "string" && p.image_url.trim();
             const packageImageReady = Boolean(imageListReady || singleImageReady);
+            const soldRecord = String(p.is_sold).toLowerCase() === "true";
             const codeImageReady = typeof p.code_image_url === "string" && p.code_image_url.trim().length > 0;
-            const listedOrSold = String(p.available).toLowerCase() === "true" ||
-                String(p.is_sold).toLowerCase() === "true";
+            const listedOrSold = String(p.available).toLowerCase() === "true" || soldRecord;
 
-            return titleReady && priceReady && packageImageReady && codeImageReady && listedOrSold;
+            // កញ្ចប់ដែលកំពុងលក់ ត្រូវមានរូប Code Photo។
+            // កញ្ចប់ដែលបានលក់អស់រួច (is_sold=true) នៅតែបង្ហាញស្លាក "ដាច់ហើយ"
+            // ទោះបីកញ្ចប់ចាស់មិនទាន់មាន code_image_url ក៏ដោយ។
+            const requiredCodeImageReady = soldRecord || codeImageReady;
+
+            return titleReady && priceReady && packageImageReady && requiredCodeImageReady && listedOrSold;
         });
 
         grid.innerHTML = "";
