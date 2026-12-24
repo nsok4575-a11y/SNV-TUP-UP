@@ -1,6 +1,5 @@
 <!DOCTYPE html>  <html lang="km">  
 <head>  
-
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1.0">  
 <title>SNV Game Top-up</title>  
@@ -1902,18 +1901,6 @@ body.extra-has-selection #snv-wheel-float{bottom:170px}
 #snv-wheel-guest-form[hidden],#snv-wheel-content[hidden],#snv-wheel-guest-welcome[hidden]{display:none!important}
 .snv-wheel-form-title{font-size:16px;font-weight:900;color:#ffe18a;text-align:center;margin-bottom:3px}
 #snv-wheel-guest-form label{font-size:12px;color:#ddd8ff;font-weight:700}
-#snv-wheel-photo-picker{width:104px;height:104px;margin:2px auto 8px;border:2px dashed #9b83d9;border-radius:12px;background:#ffffff0a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;overflow:hidden;cursor:pointer;color:#ffe18a;font-size:30px}
-#snv-wheel-photo-picker img{width:100%;height:100%;object-fit:cover;display:none}
-#snv-wheel-photo-picker.has-image img{display:block}
-#snv-wheel-photo-picker.has-image span{display:none}
-#snv-wheel-photo-input{display:none}
-.snv-wheel-winner-card{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid #ffffff18}
-.snv-wheel-winner-photo{width:68px;height:68px;flex:0 0 68px;border-radius:12px;object-fit:cover;background:#26334c;border:1px solid #ffe18a66}
-.snv-wheel-winner-placeholder{width:68px;height:68px;flex:0 0 68px;border-radius:12px;background:#26334c;border:1px solid #ffe18a66;display:flex;align-items:center;justify-content:center;font-size:28px}
-.snv-wheel-winner-details{min-width:0;display:flex;flex-direction:column;gap:5px}
-.snv-wheel-winner-name{font-size:15px;color:#ffe18a;font-weight:900;overflow-wrap:anywhere}
-.snv-wheel-winner-date{font-size:11px;color:#aebbd0}
-
 #snv-wheel-guest-form input,#snv-wheel-guest-form select{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ffffff35;border-radius:10px;background:#10172d;color:#fff;font-size:14px;outline:none}
 #snv-wheel-guest-submit{border:0;border-radius:11px;padding:13px;background:linear-gradient(135deg,#16a879,#08734e);color:white;font-weight:900;font-size:14px}
 #snv-wheel-guest-submit:disabled{opacity:.5}
@@ -4649,11 +4636,6 @@ function formatEventTime(ms) {
   <div class="snv-wheel-sub">សាកល្បងសំណាងរបស់អ្នកនៅ SNV STORE</div>
   <form id="snv-wheel-guest-form" class="snv-wheel-guest-form">
    <div class="snv-wheel-form-title">ចាប់ផ្តើមលេង Lucky Wheel</div>
-   <label style="text-align:center">រូបថតអ្នកលេង</label>
-   <label id="snv-wheel-photo-picker" for="snv-wheel-photo-input" aria-label="បញ្ចូលរូបថត">
-    <span>＋</span><img id="snv-wheel-photo-preview" alt="រូបថតអ្នកលេង">
-   </label>
-   <input id="snv-wheel-photo-input" type="file" accept="image/jpeg,image/png,image/webp" required>
    <label for="snv-wheel-player-name">ឈ្មោះអ្នកលេង</label>
    <input id="snv-wheel-player-name" type="text" minlength="2" maxlength="40" placeholder="បញ្ចូលឈ្មោះអ្នកលេង" required autocomplete="nickname">
    <label for="snv-wheel-country">ជ្រើសរើសប្រទេស</label>
@@ -4721,9 +4703,6 @@ function formatEventTime(ms) {
  const guestForm=document.getElementById('snv-wheel-guest-form');
  const guestMessage=document.getElementById('snv-wheel-guest-message');
  const guestName=document.getElementById('snv-wheel-player-name');
- const guestPhoto=document.getElementById('snv-wheel-photo-input');
- const guestPhotoPreview=document.getElementById('snv-wheel-photo-preview');
- const guestPhotoPicker=document.getElementById('snv-wheel-photo-picker');
  const country=document.getElementById('snv-wheel-country');
  const content=document.getElementById('snv-wheel-content');
  const welcome=document.getElementById('snv-wheel-guest-welcome');
@@ -4804,41 +4783,15 @@ function formatEventTime(ms) {
    const winners=Array.isArray(data.winners)?data.winners:[];
    if(publicWinners){
     publicWinners.replaceChildren();
-    if(!winners.length){
-     publicWinners.textContent='មិនទាន់មានអ្នកឈ្នះ Grand Prize ទេ។';
-    }else{
-     // Public display: show only the latest winner's name and profile photo.
-     const winner=winners[0];
+    if(!winners.length){publicWinners.textContent='មិនទាន់មានអ្នកឈ្នះ Grand Prize ទេ។';}
+    else winners.forEach((winner,index)=>{
      const row=document.createElement('div');
-     row.className='snv-wheel-winner-card';
-     if(typeof winner.photo_url==='string'&&winner.photo_url.startsWith('http')){
-      const photo=document.createElement('img');
-      photo.className='snv-wheel-winner-photo';
-      photo.src=winner.photo_url;
-      photo.alt='រូបថតអ្នកឈ្នះ Grand Prize';
-      photo.loading='lazy';
-      photo.referrerPolicy='no-referrer';
-      row.appendChild(photo);
-     }else{
-      const placeholder=document.createElement('div');
-      placeholder.className='snv-wheel-winner-placeholder';
-      placeholder.textContent='🏆';
-      row.appendChild(placeholder);
-     }
-     const details=document.createElement('div');
-     details.className='snv-wheel-winner-details';
-     const name=document.createElement('strong');
-     name.className='snv-wheel-winner-name';
-     name.textContent=winner.player_name||'អ្នកឈ្នះ Grand Prize';
-     const date=document.createElement('span');
-     date.className='snv-wheel-winner-date';
-     date.textContent=winner.created_at
-      ? 'ឈ្នះនៅ៖ '+new Date(winner.created_at).toLocaleDateString('km-KH',{timeZone:'Asia/Phnom_Penh'})
-      : 'អ្នកឈ្នះចុងក្រោយ';
-     details.append(name,date);
-     row.appendChild(details);
-     publicWinners.appendChild(row);
-    }
+     row.style.cssText='padding:8px 2px;border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;gap:8px;';
+     const name=document.createElement('strong');name.textContent=(index+1)+'. '+winner.player_name;
+     const date=document.createElement('span');date.style.cssText='font-size:11px;color:#aebbd0;text-align:right;';
+     date.textContent=winner.created_at?new Date(winner.created_at).toLocaleDateString('km-KH',{timeZone:'Asia/Phnom_Penh'}):'';
+     row.append(name,date);publicWinners.appendChild(row);
+    });
    }
    renderStatus();
   }catch(err){
@@ -4997,38 +4950,14 @@ function formatEventTime(ms) {
  close.addEventListener('click',closeWheel);
  modal.addEventListener('click',e=>{if(e.target===modal)closeWheel()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('show'))closeWheel()});
- guestPhoto.addEventListener('change',()=>{
-  const file=guestPhoto.files&&guestPhoto.files[0];
-  if(!file)return;
-  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){guestPhoto.value='';guestMessage.textContent='សូមជ្រើសរើសរូប JPG, PNG ឬ WEBP។';return;}
-  if(file.size>8*1024*1024){guestPhoto.value='';guestMessage.textContent='រូបថតធំពេក។ សូមជ្រើសរើសរូបក្រោម 8MB។';return;}
-  const reader=new FileReader();
-  reader.onload=()=>{guestPhotoPreview.src=String(reader.result);guestPhotoPicker.classList.add('has-image');};
-  reader.readAsDataURL(file);
- });
- async function compressGuestPhoto(file){
-  const dataUrl=await new Promise((resolve,reject)=>{
-   const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);
-  });
-  const img=await new Promise((resolve,reject)=>{
-   const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=dataUrl;
-  });
-  const max=720,scale=Math.min(1,max/Math.max(img.width,img.height));
-  const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
-  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-  return canvas.toDataURL('image/jpeg',0.78).split(',')[1];
- }
  guestForm.addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
   const player_name=guestName.value.trim(),country_code=country.value;
-  const photoFile=guestPhoto.files&&guestPhoto.files[0];
-  if(!photoFile){guestMessage.textContent='សូមបញ្ចូលរូបថតមុនចុះឈ្មោះ។';return;}
   if(player_name.length<2){guestMessage.textContent='ឈ្មោះត្រូវមានយ៉ាងតិច 2 តួអក្សរ។';return;}
   const submit=document.getElementById('snv-wheel-guest-submit');
   submit.disabled=true;guestMessage.textContent='កំពុងបង្កើត Guest Account...';
   try{
-   const profile_image_base64=await compressGuestPhoto(photoFile);
-   const data=await guestRequest({action:'create',player_name,country_code,profile_image_base64,profile_image_type:'image/jpeg'});
+   const data=await guestRequest({action:'create',player_name,country_code});
    if(!data.device_token)throw new Error('Server មិនបានផ្ញើ Device Token មកទេ។');
    localStorage.setItem(TOKEN_KEY,data.device_token);
    guest=data.guest;wheelUser=data.wheel_user;setGuestVisible(true);renderStatus();await loadPublicInfo();
