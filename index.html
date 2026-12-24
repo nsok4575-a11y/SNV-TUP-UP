@@ -4637,6 +4637,13 @@ function formatEventTime(ms) {
   <div class="snv-wheel-sub">សាកល្បងសំណាងរបស់អ្នកនៅ SNV STORE</div>
   <form id="snv-wheel-guest-form" class="snv-wheel-guest-form">
    <div class="snv-wheel-form-title">ចាប់ផ្តើមលេង Lucky Wheel</div>
+   <label style="text-align:center">រូបថត Profile (តម្រូវឱ្យបញ្ចូល) *</label>
+   <div id="snv-wheel-photo-box" role="button" tabindex="0" aria-label="ជ្រើសរើសរូបថត" style="width:104px;height:104px;margin:0 auto 5px;border:2px dashed #a78bfa;border-radius:13px;background:#ffffff0b;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;position:relative">
+    <span id="snv-wheel-photo-plus" style="font-size:42px;line-height:1;color:#d8c8ff">+</span>
+    <img id="snv-wheel-photo-preview" alt="រូបថត Profile" hidden style="width:100%;height:100%;object-fit:cover">
+   </div>
+   <input id="snv-wheel-profile-photo" type="file" accept="image/*" capture="user" style="display:none">
+   <div id="snv-wheel-photo-hint" style="font-size:11px;color:#c9c2e8;text-align:center;margin-bottom:5px">ចុចប្រអប់ + ដើម្បីថតរូប ឬជ្រើសរើសរូបពីទូរសព្ទ</div>
    <label for="snv-wheel-player-name">ឈ្មោះអ្នកលេង</label>
    <input id="snv-wheel-player-name" type="text" minlength="2" maxlength="40" placeholder="បញ្ចូលឈ្មោះអ្នកលេង" required autocomplete="nickname">
    <label for="snv-wheel-country">ជ្រើសរើសប្រទេស</label>
@@ -4704,6 +4711,11 @@ function formatEventTime(ms) {
  const guestForm=document.getElementById('snv-wheel-guest-form');
  const guestMessage=document.getElementById('snv-wheel-guest-message');
  const guestName=document.getElementById('snv-wheel-player-name');
+ const profilePhoto=document.getElementById('snv-wheel-profile-photo');
+ const photoBox=document.getElementById('snv-wheel-photo-box');
+ const photoPreview=document.getElementById('snv-wheel-photo-preview');
+ const photoPlus=document.getElementById('snv-wheel-photo-plus');
+ const photoHint=document.getElementById('snv-wheel-photo-hint');
  const country=document.getElementById('snv-wheel-country');
  const content=document.getElementById('snv-wheel-content');
  const welcome=document.getElementById('snv-wheel-guest-welcome');
@@ -4951,14 +4963,44 @@ function formatEventTime(ms) {
  close.addEventListener('click',closeWheel);
  modal.addEventListener('click',e=>{if(e.target===modal)closeWheel()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('show'))closeWheel()});
+ photoBox.addEventListener('click',()=>profilePhoto.click());
+ photoBox.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();profilePhoto.click();}});
+ profilePhoto.addEventListener('change',()=>{
+  const file=profilePhoto.files&&profilePhoto.files[0];
+  if(!file){photoPreview.hidden=true;photoPlus.hidden=false;photoHint.textContent='ចុចប្រអប់ + ដើម្បីថតរូប ឬជ្រើសរើសរូបពីទូរសព្ទ';return;}
+  if(!file.type.startsWith('image/')){profilePhoto.value='';guestMessage.textContent='សូមជ្រើសរើសឯកសាររូបភាពប៉ុណ្ណោះ។';return;}
+  const reader=new FileReader();
+  reader.onload=()=>{photoPreview.src=reader.result;photoPreview.hidden=false;photoPlus.hidden=true;photoHint.textContent='✅ បានជ្រើសរើសរូបថតរួចហើយ';};
+  reader.onerror=()=>{guestMessage.textContent='មិនអាចអានរូបថតបានទេ។ សូមសាកល្បងម្ដងទៀត។';};
+  reader.readAsDataURL(file);
+ });
+ async function makeWheelProfilePhotoPayload(file){
+  if(!file)throw new Error('សូមបញ្ចូលរូបថត Profile ជាមុនសិន។');
+  if(!file.type.startsWith('image/'))throw new Error('ឯកសារដែលបានជ្រើសរើសមិនមែនជារូបភាពទេ។');
+  const dataUrl=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('មិនអាចអានរូបថតបានទេ។'));reader.readAsDataURL(file);
+  });
+  const img=await new Promise((resolve,reject)=>{
+   const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('រូបថតមិនអាចបើកបានទេ។'));image.src=dataUrl;
+  });
+  const scale=Math.min(1,720/Math.max(img.width,img.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  let quality=0.82,encoded='';
+  do{encoded=canvas.toDataURL('image/jpeg',quality);quality-=0.08;}while(encoded.length>1550000&&quality>=0.42);
+  if(encoded.length>1600000)throw new Error('រូបថតធំពេក។ សូមជ្រើសរើសរូបដែលមានទំហំតូចជាងនេះ។');
+  return {profile_image_type:'image/jpeg',profile_image_base64:encoded.split(',')[1]};
+ }
  guestForm.addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
   const player_name=guestName.value.trim(),country_code=country.value;
   if(player_name.length<2){guestMessage.textContent='ឈ្មោះត្រូវមានយ៉ាងតិច 2 តួអក្សរ។';return;}
   const submit=document.getElementById('snv-wheel-guest-submit');
-  submit.disabled=true;guestMessage.textContent='កំពុងបង្កើត Guest Account...';
+  if(!profilePhoto.files||!profilePhoto.files[0]){guestMessage.textContent='⚠️ សូមបញ្ចូលរូបថត Profile ជាមុនសិន។';return;}
+  submit.disabled=true;guestMessage.textContent='កំពុងរៀបចំរូបថត និងបង្កើត Guest Account...';
   try{
-   const data=await guestRequest({action:'create',player_name,country_code});
+   const photoPayload=await makeWheelProfilePhotoPayload(profilePhoto.files[0]);
+   const data=await guestRequest({action:'create',player_name,country_code,...photoPayload});
    if(!data.device_token)throw new Error('Server មិនបានផ្ញើ Device Token មកទេ។');
    localStorage.setItem(TOKEN_KEY,data.device_token);
    guest=data.guest;wheelUser=data.wheel_user;setGuestVisible(true);renderStatus();await loadPublicInfo();
