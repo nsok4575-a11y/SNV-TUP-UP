@@ -4642,8 +4642,8 @@ function formatEventTime(ms) {
     <span id="snv-wheel-photo-plus" style="font-size:42px;line-height:1;color:#d8c8ff">+</span>
     <img id="snv-wheel-photo-preview" alt="រូបថត Profile" hidden style="width:100%;height:100%;object-fit:cover">
    </div>
-   <input id="snv-wheel-profile-photo" type="file" accept="image/*" capture="user" style="display:none">
-   <div id="snv-wheel-photo-hint" style="font-size:11px;color:#c9c2e8;text-align:center;margin-bottom:5px">ចុចប្រអប់ + ដើម្បីថតរូប ឬជ្រើសរើសរូបពីទូរសព្ទ</div>
+   <input id="snv-wheel-profile-photo" type="file" accept="image/*" style="display:none">
+   <div id="snv-wheel-photo-hint" style="font-size:11px;color:#c9c2e8;text-align:center;margin:8px auto 5px">ចុចប្រអប់ + ដើម្បីថតរូប ឬជ្រើសរូបពី Gallery</div>
    <label for="snv-wheel-player-name">ឈ្មោះអ្នកលេង</label>
    <input id="snv-wheel-player-name" type="text" minlength="2" maxlength="40" placeholder="បញ្ចូលឈ្មោះអ្នកលេង" required autocomplete="nickname">
    <label for="snv-wheel-country">ជ្រើសរើសប្រទេស</label>
@@ -4712,6 +4712,7 @@ function formatEventTime(ms) {
  const guestMessage=document.getElementById('snv-wheel-guest-message');
  const guestName=document.getElementById('snv-wheel-player-name');
  const profilePhoto=document.getElementById('snv-wheel-profile-photo');
+ let selectedProfilePhoto=null;
  const photoBox=document.getElementById('snv-wheel-photo-box');
  const photoPreview=document.getElementById('snv-wheel-photo-preview');
  const photoPlus=document.getElementById('snv-wheel-photo-plus');
@@ -4965,15 +4966,17 @@ function formatEventTime(ms) {
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('show'))closeWheel()});
  photoBox.addEventListener('click',()=>profilePhoto.click());
  photoBox.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();profilePhoto.click();}});
- profilePhoto.addEventListener('change',()=>{
-  const file=profilePhoto.files&&profilePhoto.files[0];
-  if(!file){photoPreview.hidden=true;photoPlus.hidden=false;photoHint.textContent='ចុចប្រអប់ + ដើម្បីថតរូប ឬជ្រើសរើសរូបពីទូរសព្ទ';return;}
-  if(!file.type.startsWith('image/')){profilePhoto.value='';guestMessage.textContent='សូមជ្រើសរើសឯកសាររូបភាពប៉ុណ្ណោះ។';return;}
+ function handleProfilePhotoChange(input){
+  const file=input.files&&input.files[0];
+  if(!file)return;
+  if(!file.type.startsWith('image/')){input.value='';selectedProfilePhoto=null;guestMessage.textContent='សូមជ្រើសរើសឯកសាររូបភាពប៉ុណ្ណោះ។';return;}
+  selectedProfilePhoto=file;
   const reader=new FileReader();
   reader.onload=()=>{photoPreview.src=reader.result;photoPreview.hidden=false;photoPlus.hidden=true;photoHint.textContent='✅ បានជ្រើសរើសរូបថតរួចហើយ';};
   reader.onerror=()=>{guestMessage.textContent='មិនអាចអានរូបថតបានទេ។ សូមសាកល្បងម្ដងទៀត។';};
   reader.readAsDataURL(file);
- });
+ }
+ profilePhoto.addEventListener('change',()=>handleProfilePhotoChange(profilePhoto));
  async function makeWheelProfilePhotoPayload(file){
   if(!file)throw new Error('សូមបញ្ចូលរូបថត Profile ជាមុនសិន។');
   if(!file.type.startsWith('image/'))throw new Error('ឯកសារដែលបានជ្រើសរើសមិនមែនជារូបភាពទេ។');
@@ -4996,10 +4999,10 @@ function formatEventTime(ms) {
   const player_name=guestName.value.trim(),country_code=country.value;
   if(player_name.length<2){guestMessage.textContent='ឈ្មោះត្រូវមានយ៉ាងតិច 2 តួអក្សរ។';return;}
   const submit=document.getElementById('snv-wheel-guest-submit');
-  if(!profilePhoto.files||!profilePhoto.files[0]){guestMessage.textContent='⚠️ សូមបញ្ចូលរូបថត Profile ជាមុនសិន។';return;}
+  if(!selectedProfilePhoto){guestMessage.textContent='⚠️ សូមបញ្ចូលរូបថត Profile ជាមុនសិន។';return;}
   submit.disabled=true;guestMessage.textContent='កំពុងរៀបចំរូបថត និងបង្កើត Guest Account...';
   try{
-   const photoPayload=await makeWheelProfilePhotoPayload(profilePhoto.files[0]);
+   const photoPayload=await makeWheelProfilePhotoPayload(selectedProfilePhoto);
    const data=await guestRequest({action:'create',player_name,country_code,...photoPayload});
    if(!data.device_token)throw new Error('Server មិនបានផ្ញើ Device Token មកទេ។');
    localStorage.setItem(TOKEN_KEY,data.device_token);
