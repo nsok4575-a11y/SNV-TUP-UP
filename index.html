@@ -4622,10 +4622,15 @@ function formatEventTime(ms) {
 </style>
 <div id="snv-grand-prize-popup" role="dialog" aria-modal="true" aria-labelledby="snv-grand-prize-popup-title">
  <div class="snv-grand-prize-popup-card">
-  <button id="snv-grand-prize-popup-close" type="button" aria-label="បិទ">×</button>
+  <button id="snv-grand-prize-popup-close" type="button" aria-label="បិទ" hidden>×</button>
   <div class="snv-grand-prize-popup-title" id="snv-grand-prize-popup-title">🎉 អបអរសាទរ! អ្នកឈ្នះ GRAND PRIZE!</div>
-  <div class="snv-grand-prize-popup-sub">សូមចុចប៊ូតុងខាងក្រោម ដើម្បីទទួលព័ត៌មាន Account រង្វាន់របស់អ្នក។</div>
-  <button id="snv-grand-prize-receive" type="button" style="display:block;width:100%;padding:13px;margin:10px 0 14px;border:0;border-radius:12px;background:linear-gradient(135deg,#16a879,#08734e);color:#fff;font-weight:900;font-size:15px;">ទទួលព័ត៌មាន Account</button>
+  <div style="display:flex;justify-content:center;margin:12px 0;">
+   <img id="snv-grand-prize-winner-photo" alt="រូបថតអ្នកឈ្នះ" hidden style="width:104px;height:104px;object-fit:cover;border-radius:50%;border:3px solid #eab308;background:#1e293b;">
+  </div>
+  <div id="snv-grand-prize-winner-name" style="text-align:center;font-size:18px;font-weight:800;color:#fff;margin:5px 0 12px;"></div>
+  <div class="snv-grand-prize-popup-sub" id="snv-grand-prize-popup-sub">សូមអបអរសាទរអ្នកឈ្នះ Grand Prize!</div>
+  <button id="snv-grand-prize-agree" type="button" style="display:none;width:100%;padding:13px;margin:10px 0 14px;border:0;border-radius:12px;background:linear-gradient(135deg,#16a879,#08734e);color:#fff;font-weight:900;font-size:15px;">យល់ព្រម</button>
+  <button id="snv-grand-prize-receive" type="button" style="display:none;width:100%;padding:13px;margin:10px 0 14px;border:0;border-radius:12px;background:linear-gradient(135deg,#16a879,#08734e);color:#fff;font-weight:900;font-size:15px;">ទទួលព័ត៌មាន</button>
   <div id="snv-grand-prize-popup-content"></div>
  </div>
 </div>
@@ -4727,6 +4732,11 @@ function formatEventTime(ms) {
  const grandPrizePopupContent=document.getElementById('snv-grand-prize-popup-content');
  const grandPrizePopupClose=document.getElementById('snv-grand-prize-popup-close');
  const grandPrizeReceive=document.getElementById('snv-grand-prize-receive');
+ const grandPrizeAgree=document.getElementById('snv-grand-prize-agree');
+ const grandPrizeWinnerPhoto=document.getElementById('snv-grand-prize-winner-photo');
+ const grandPrizeWinnerName=document.getElementById('snv-grand-prize-winner-name');
+ const grandPrizePopupTitle=document.getElementById('snv-grand-prize-popup-title');
+ const grandPrizePopupSub=document.getElementById('snv-grand-prize-popup-sub');
  const stockMessage=document.getElementById('snv-wheel-stock-message');
  const publicWinners=document.getElementById('snv-wheel-public-winners');
  if(!modal||!launch||!rotor||!status)return;
@@ -4734,6 +4744,7 @@ function formatEventTime(ms) {
  const order=['reduce_6h','key_1','reduce_10h','grand_prize','key_3','reduce_18h'];
  let busy=false, guest=null, wheelUser=null;
  let grandPrizeStockAvailable=false, publicInfoLoaded=false, privatePrizeLoaded=false;
+ let grandPrizeLocked=false, winnerPopupDismissed=false, currentVisitorIsWinner=false;
  function formatRemaining(value){
   if(!value)return 'អាចបង្វិលបាន';
   const ms=new Date(value).getTime()-Date.now();
@@ -4773,8 +4784,8 @@ function formatEventTime(ms) {
   if(keyCount)keyCount.textContent=balance.toLocaleString('en-US');
   if(freeTime)freeTime.textContent=formatRemaining(wheelUser.free_spin_available_at);
   const ready=!wheelUser.free_spin_available_at||new Date(wheelUser.free_spin_available_at).getTime()<=Date.now();
-  if(keyBtn){keyBtn.textContent='KEY SPIN · '+balance+' KEY';keyBtn.disabled=busy||balance<1||!publicInfoLoaded||!grandPrizeStockAvailable;}
-  if(freeBtn)freeBtn.disabled=busy||!ready||!publicInfoLoaded||!grandPrizeStockAvailable;
+  if(keyBtn){keyBtn.textContent='KEY SPIN · '+balance+' KEY';keyBtn.disabled=busy||balance<1||!publicInfoLoaded||!grandPrizeStockAvailable||grandPrizeLocked;}
+  if(freeBtn)freeBtn.disabled=busy||!ready||!publicInfoLoaded||!grandPrizeStockAvailable||grandPrizeLocked;
  }
  async function loadPublicInfo(){
   publicInfoLoaded=false;
@@ -4784,28 +4795,44 @@ function formatEventTime(ms) {
   if(stockMessage)stockMessage.textContent='កំពុងពិនិត្យស្តុក Grand Prize...';
   if(publicWinners)publicWinners.textContent='កំពុងទាញយកបញ្ជីអ្នកឈ្នះ...';
   try{
-   const data=await guestRequest({action:'public_info'});
+   const token=localStorage.getItem(TOKEN_KEY);
+   const data=await guestRequest({action:'public_info',device_token:token||''});
    grandPrizeStockAvailable=data.grand_prize_stock?.available===true;
+   grandPrizeLocked=data.winner_lock===true;
+   const winners=Array.isArray(data.winners)?data.winners:[];
+   const winner=winners[0]||null;
+   currentVisitorIsWinner=winner?.is_current_winner===true;
+
+   if(grandPrizeLocked && winner && !winnerPopupDismissed){
+    showGrandPrizeAnnouncement(winner,currentVisitorIsWinner);
+   }else if(!grandPrizeLocked){
+    winnerPopupDismissed=false;
+    closeGrandPrizePopup();
+   }
+
    publicInfoLoaded=true;
    const count=Number(data.grand_prize_stock?.available_count)||0;
    if(stockMessage){
-    stockMessage.textContent=grandPrizeStockAvailable
-     ? '✅ មាន Account Grand Prize នៅសល់ចំនួន '+count+'។ អាចបង្វិលបាន។'
-     : '⛔ Grand Prize អស់ស្តុកហើយ។ FREE SPIN និង KEY SPIN ត្រូវបានផ្អាកជាបណ្ដោះអាសន្ន។';
-    stockMessage.style.color=grandPrizeStockAvailable?'#9fe8ce':'#ffb4b4';
+    stockMessage.textContent=grandPrizeLocked
+     ? '🔒 កង់បង្វិលត្រូវបានចាក់សោ រង់ចាំ Admin បញ្ចូល Account Grand Prize ថ្មី។'
+     : (grandPrizeStockAvailable
+       ? '✅ មាន Account Grand Prize នៅសល់ចំនួន '+count+'។ អាចបង្វិលបាន។'
+       : '⛔ Grand Prize អស់ស្តុកហើយ។ FREE SPIN និង KEY SPIN ត្រូវបានផ្អាកជាបណ្ដោះអាសន្ន។');
+    stockMessage.style.color=grandPrizeLocked?'#ffcf70':(grandPrizeStockAvailable?'#9fe8ce':'#ffb4b4');
    }
-   const winners=Array.isArray(data.winners)?data.winners:[];
    if(publicWinners){
     publicWinners.replaceChildren();
-    if(!winners.length){publicWinners.textContent='មិនទាន់មានអ្នកឈ្នះ Grand Prize ទេ។';}
-    else winners.forEach((winner,index)=>{
+    if(grandPrizeLocked && winner){
      const row=document.createElement('div');
-     row.style.cssText='padding:8px 2px;border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;gap:8px;';
-     const name=document.createElement('strong');name.textContent=(index+1)+'. '+winner.player_name;
-     const date=document.createElement('span');date.style.cssText='font-size:11px;color:#aebbd0;text-align:right;';
-     date.textContent=winner.created_at?new Date(winner.created_at).toLocaleDateString('km-KH',{timeZone:'Asia/Phnom_Penh'}):'';
-     row.append(name,date);publicWinners.appendChild(row);
-    });
+     row.style.cssText='padding:8px 2px;display:flex;align-items:center;gap:10px;';
+     if(winner.photo_url){
+      const img=document.createElement('img');img.src=winner.photo_url;img.alt='រូបថតអ្នកឈ្នះ';img.style.cssText='width:44px;height:44px;object-fit:cover;border-radius:50%;';row.appendChild(img);
+     }
+     const name=document.createElement('strong');name.textContent=winner.player_name||'អ្នកឈ្នះ Grand Prize';row.appendChild(name);
+     publicWinners.appendChild(row);
+    }else{
+     publicWinners.textContent='មិនទាន់មានអ្នកឈ្នះ Grand Prize ដែលកំពុងប្រកាសទេ។';
+    }
    }
    renderStatus();
   }catch(err){
@@ -4815,6 +4842,25 @@ function formatEventTime(ms) {
    if(publicWinners)publicWinners.textContent='មិនអាចទាញយកបញ្ជីអ្នកឈ្នះបានទេ។';
    if(freeBtn)freeBtn.disabled=true;if(keyBtn)keyBtn.disabled=true;
   }
+ }
+
+ function showGrandPrizeAnnouncement(winner,isWinner){
+  if(!grandPrizePopup)return;
+  if(grandPrizePopupTitle)grandPrizePopupTitle.textContent='🎉 អបអរសាទរ! អ្នកឈ្នះ GRAND PRIZE!';
+  if(grandPrizeWinnerName)grandPrizeWinnerName.textContent=winner?.player_name||'អ្នកឈ្នះ Grand Prize';
+  if(grandPrizeWinnerPhoto){
+   if(winner?.photo_url){grandPrizeWinnerPhoto.src=winner.photo_url;grandPrizeWinnerPhoto.hidden=false;}
+   else{grandPrizeWinnerPhoto.removeAttribute('src');grandPrizeWinnerPhoto.hidden=true;}
+  }
+  if(grandPrizePopupSub)grandPrizePopupSub.textContent=isWinner
+   ? 'សូមចុចប៊ូតុងខាងក្រោម ដើម្បីទទួលព័ត៌មាន Account រង្វាន់របស់អ្នក។'
+   : 'សូមអបអរសាទរអ្នកឈ្នះរង្វាន់ Grand Prize!';
+  if(grandPrizeAgree)grandPrizeAgree.style.display=isWinner?'none':'block';
+  if(grandPrizeReceive){grandPrizeReceive.style.display=isWinner?'block':'none';grandPrizeReceive.disabled=false;grandPrizeReceive.textContent='ទទួលព័ត៌មាន';}
+  if(grandPrizePopupClose)grandPrizePopupClose.hidden=true;
+  if(grandPrizePopupContent)grandPrizePopupContent.replaceChildren();
+  grandPrizePopup.classList.add('show');
+  document.body.style.overflow='hidden';
  }
  async function refreshWheelStatus(silent=false){
   if(!guest){await loadGuest();return;}
@@ -4887,12 +4933,7 @@ function formatEventTime(ms) {
  }
  if(prizesRefresh)prizesRefresh.addEventListener('click',loadMyGrandPrizes);
  function openGrandPrizePopup(){
-  if(!grandPrizePopup||!grandPrizePopupContent)return false;
-  grandPrizePopupContent.replaceChildren();
-  if(grandPrizeReceive){grandPrizeReceive.hidden=false;grandPrizeReceive.disabled=false;grandPrizeReceive.textContent='ទទួលព័ត៌មាន Account';}
-  privatePrizeLoaded=false;
-  grandPrizePopup.classList.add('show');
-  document.body.style.overflow='hidden';
+  showGrandPrizeAnnouncement({player_name:guest?.player_name||'អ្នកឈ្នះ Grand Prize',photo_url:null},true);
   return true;
  }
  async function receiveGrandPrizeAccount(){
@@ -4903,24 +4944,30 @@ function formatEventTime(ms) {
   if(prizesList&&prizesList.children.length){
    grandPrizePopupContent.replaceChildren(prizesList.children[0].cloneNode(true));
    grandPrizeReceive.hidden=true;
+   grandPrizeReceive.style.display='none';
+   if(grandPrizePopupSub)grandPrizePopupSub.textContent='នេះជាព័ត៌មាន Account រង្វាន់របស់អ្នក។ សូមរក្សាទុកដោយសុវត្ថិភាព។';
+   if(grandPrizePopupClose)grandPrizePopupClose.hidden=false;
    privatePrizeLoaded=true;
   }else{
    grandPrizeReceive.disabled=false;
    grandPrizeReceive.textContent='ព្យាយាមទទួលព័ត៌មានម្ដងទៀត';
    const message=document.createElement('div');
    message.style.cssText='color:#fecaca;font-size:13px;text-align:center;';
-   message.textContent='មិនទាន់អាចទាញយកព័ត៌មាន Account បានទេ។ សូមសាកល្បងម្ដងទៀត។';
+   message.textContent='មិនទាន់អាចទាញយកព័ត៌មាន Account បានទេ។ សូមពិនិត្យថាអ្នកបានចូល Guest Account ដែលឈ្នះរង្វាន់ ហើយសាកល្បងម្ដងទៀត។';
    grandPrizePopupContent.replaceChildren(message);
   }
  }
  if(grandPrizeReceive)grandPrizeReceive.addEventListener('click',receiveGrandPrizeAccount);
+ if(grandPrizeAgree)grandPrizeAgree.addEventListener('click',()=>{
+  winnerPopupDismissed=true;
+  closeGrandPrizePopup();
+ });
  function closeGrandPrizePopup(){
   if(!grandPrizePopup)return;
   grandPrizePopup.classList.remove('show');
   document.body.style.overflow=modal.classList.contains('show')?'hidden':'';
  }
  if(grandPrizePopupClose)grandPrizePopupClose.addEventListener('click',closeGrandPrizePopup);
- if(grandPrizePopup)grandPrizePopup.addEventListener('click',e=>{if(e.target===grandPrizePopup)closeGrandPrizePopup();});
 
  // Supabase FunctionsHttpError keeps the actual HTTP Response in error.context.
  // Read its JSON body so the database/Edge Function error is not hidden.
@@ -4958,7 +5005,7 @@ function formatEventTime(ms) {
   if(parts.length)return parts.join(' | ');
   return error?.message||'Spin request failed';
  }
- async function openWheel(){modal.classList.add('show');document.body.style.overflow='hidden';await loadGuest();}
+ async function openWheel(){modal.classList.add('show');document.body.style.overflow='hidden';await loadGuest();if(!publicInfoLoaded)await loadPublicInfo();}
  function closeWheel(){if(busy)return;modal.classList.remove('show');document.body.style.overflow='';}
  launch.addEventListener('click',openWheel);
  close.addEventListener('click',closeWheel);
@@ -5059,7 +5106,7 @@ function formatEventTime(ms) {
  keyBtn.addEventListener('click',()=>spin('key'));
  // Keep the displayed cooldown countdown moving every second without server polling.
  setInterval(()=>{if(wheelUser)renderStatus();},1000);
- setInterval(()=>{if(modal.classList.contains('show')&&guest&&!busy)loadPublicInfo();},30000);
+ setInterval(()=>{if(modal.classList.contains('show')&&!busy)loadPublicInfo();},15000);
  setGuestVisible(false);
 })();
 </script>
