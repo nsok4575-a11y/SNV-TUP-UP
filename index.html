@@ -816,6 +816,7 @@ game_reference_code:securityCode,
             correctLevel:QRCode.CorrectLevel.L
         });
 
+
         byId("extra-qr-area").style.display="block";
         byId("extra-done-button").style.display="none";
 
@@ -1665,12 +1666,6 @@ footer{text-align:center;color:#78819c;font-size:12px;margin:25px 0 10px}
     border-radius: 18px;
     background: #e7f1ff;
 }
-#snv-maintenance-screen #snv-maintenance-countdown {
-    color: #0d4c9b !important;
-    font-size: clamp(30px, 8vw, 42px) !important;
-    font-weight: 800;
-    letter-spacing: 2px;
-}
 @media (max-width: 480px) {
     #snv-maintenance-screen { padding: 10px; }
     #snv-maintenance-screen .snv-maintenance-card { padding: 16px 14px; }
@@ -1937,11 +1932,6 @@ body.extra-has-selection #snv-telegram-float{bottom:auto;}
     <h1>គេហទំព័រកំពុងថែទាំ</h1>
     <p>ប្រព័ន្ធទូទាត់ប្រាក់កំពុងផ្អាកបណ្ដោះអាសន្ន។</p>
     <p>សូមអភ័យទោសចំពោះការរអាក់រអួល។ យើងកំពុងដោះស្រាយបញ្ហាប្រព័ន្ធ។ សូមព្យាយាមម្ដងទៀតនៅពេលក្រោយ។</p>
-    <p id="snv-maintenance-retry" class="snv-maintenance-small">
-      រំពឹងថានឹងបើកវិញក្នុងរយៈពេល៖
-      <strong id="snv-maintenance-countdown" style="display:block;font-size:30px;line-height:1.5;color:#ffd479;font-variant-numeric:tabular-nums;">--:--:--</strong>
-      <span id="snv-maintenance-reopen-time"></span>
-    </p>
   </div>
 </div>
 <main class="container">  
@@ -5130,81 +5120,12 @@ document.addEventListener("DOMContentLoaded", function () {
 (function snvBakongQuotaMonitor() {
     const quotaEl = document.getElementById("snv-bakong-quota-number");
     const maintenanceEl = document.getElementById("snv-maintenance-screen");
-    const retryEl = document.getElementById("snv-maintenance-retry");
-    const countdownEl = document.getElementById("snv-maintenance-countdown");
-    const reopenTimeEl = document.getElementById("snv-maintenance-reopen-time");
     if (!maintenanceEl) return;
 
     let requestRunning = false;
     let refreshQueued = false;
-    let countdownTimer = null;
-    let reopenAtMs = null;
-    let countdownExpired = false;
 
-    function formatCountdown(totalSeconds) {
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        return String(hours).padStart(2, "0") + ":" +
-            String(minutes).padStart(2, "0") + ":" +
-            String(seconds).padStart(2, "0");
-    }
-
-    function stopCountdown() {
-        if (countdownTimer !== null) {
-            clearInterval(countdownTimer);
-            countdownTimer = null;
-        }
-        reopenAtMs = null;
-        countdownExpired = false;
-    }
-
-    function tickCountdown() {
-        if (!countdownEl || !reopenAtMs) return;
-
-        const secondsLeft = Math.max(
-            0,
-            Math.ceil((reopenAtMs - Date.now()) / 1000)
-        );
-        countdownEl.textContent = formatCountdown(secondsLeft);
-
-        if (secondsLeft === 0 && !countdownExpired) {
-            countdownExpired = true;
-            // Recheck the real quota; never reopen based on the timer alone.
-            refresh();
-        }
-    }
-
-    function startCountdown(retryAt) {
-        const timestamp = retryAt ? new Date(retryAt).getTime() : NaN;
-
-        if (!Number.isFinite(timestamp)) {
-            stopCountdown();
-            if (countdownEl) countdownEl.textContent = "--:--:--";
-            if (reopenTimeEl) {
-                reopenTimeEl.textContent =
-                    "ប្រព័ន្ធនឹងពិនិត្យស្ថានភាពឡើងវិញដោយស្វ័យប្រវត្តិ។";
-            }
-            return;
-        }
-
-        if (reopenAtMs !== timestamp) {
-            stopCountdown();
-            reopenAtMs = timestamp;
-            countdownExpired = false;
-            if (reopenTimeEl) {
-                reopenTimeEl.textContent =
-                    "ម៉ោងបើកវិញប្រហែល៖ " +
-                    new Date(timestamp).toLocaleString("km-KH", {
-                        timeZone: "Asia/Phnom_Penh"
-                    });
-            }
-            tickCountdown();
-            countdownTimer = setInterval(tickCountdown, 1000);
-        }
-    }
-
-    function setMaintenance(enabled, retryAt) {
+    function setMaintenance(enabled) {
         maintenanceEl.style.display = enabled ? "flex" : "none";
 
         const main = document.querySelector("body > main.container");
@@ -5214,14 +5135,6 @@ document.addEventListener("DOMContentLoaded", function () {
         if (main) main.style.display = enabled ? "none" : "";
         if (counter) counter.style.display = enabled ? "none" : "inline-flex";
         if (telegram) telegram.style.display = enabled ? "none" : "";
-
-        if (enabled) {
-            startCountdown(retryAt);
-        } else {
-            stopCountdown();
-            if (countdownEl) countdownEl.textContent = "--:--:--";
-            if (reopenTimeEl) reopenTimeEl.textContent = "";
-        }
     }
 
     async function refresh() {
@@ -5254,7 +5167,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 status.maintenance_mode === true ||
                 status.remaining <= 0;
 
-            setMaintenance(closed, status.reopen_at || status.retry_at || null);
+            setMaintenance(closed);
         } catch (error) {
             console.warn("SNV Bakong quota status:", error);
             if (quotaEl) quotaEl.textContent = "—";
@@ -5270,7 +5183,7 @@ document.addEventListener("DOMContentLoaded", function () {
     window.addEventListener("snv:bakong-quota-changed", refresh);
 
     document.addEventListener("DOMContentLoaded", function () {
-        setMaintenance(false, null);
+        setMaintenance(false);
         refresh();
         setInterval(refresh, 20000);
     });
