@@ -536,7 +536,7 @@ async function extraVerify(manual=false){
     }catch(e){
         console.warn("Extra payment verification:",e);
         if(manual){
-            byId("extra-payment-note").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
+            byId("extra-payment-note").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត។ សូមសាកល្បងម្ដងទៀតក្រោយ 15 វិនាទី។";
         }else{
             byId("extra-order-status").textContent="ត្រូវការជំនួយ";
             byId("extra-qr-area").style.display="none";
@@ -3181,12 +3181,10 @@ async function verifyPayment(manual=false){
     const pendingForProvider = getPendingPurchase();
     const provider = pendingForProvider?.provider === "aba" ? "aba" : "bakong";
     if(manual){
-        if(provider!=="bakong" || Date.now()>=expiryTime || manualCheckAttempted) return null;
-        manualCheckAttempted=true;
-        const savedManual=getPendingPurchase();
-        if(savedManual?.purchaseId===currentPurchaseId){savedManual.manualCheckAttempted=true;savePendingPurchase(savedManual);}
+        // Manual check is reusable; the server enforces a 15-second cooldown.
+        if(provider!=="bakong" || Date.now()>=expiryTime) return null;
         const btn=byId("manual-check-button");
-        if(btn){btn.disabled=true;btn.style.display="none";}
+        if(btn){btn.disabled=true;btn.textContent="កំពុងពិនិត្យ...";}
     }else if(Date.now()<expiryTime){
         return null;
     }
@@ -3221,7 +3219,7 @@ async function verifyPayment(manual=false){
 
        if(error){
     console.error("VERIFY PAYMENT ERROR:", error);
-    if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
+    if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត។ សូមសាកល្បងម្ដងទៀតក្រោយ 15 វិនាទី។";
 
     if(error.context){
         try{
@@ -3251,13 +3249,11 @@ async function verifyPayment(manual=false){
         const pending = getPendingPurchase();
 
         if(manual && data && data.success===true && data.paid===false){
-            const pendingNow=getPendingPurchase();
-            if(pendingNow && pendingNow.purchaseId===currentPurchaseId){
-                pendingNow.manualCheckAttempted=true;
-                savePendingPurchase(pendingNow);
-            }
             byId("order-status").textContent=paymentStatusKhmer("awaiting_payment");
-            byId("payment-instruction").textContent="មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
+            const waitSeconds=Number(data.retry_after_seconds || data.cooldown_seconds || 15);
+            byId("payment-instruction").textContent=data.manual_check_used
+                ? `សូមរង់ចាំ ${waitSeconds} វិនាទី មុនពិនិត្យម្ដងទៀត។ QR នៅអាចស្កេនបាន។`
+                : "មិនទាន់រកឃើញការទូទាត់ទេ។ QR នៅអាចស្កេនបាន ហើយម៉ោងរាប់ថយក្រោយនៅបន្តដដែល។";
             return false;
         }
 
@@ -3293,21 +3289,31 @@ async function verifyPayment(manual=false){
 
     }catch(e){
         console.error(e);
-        if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត ហើយការពិនិត្យដោយដៃនេះត្រូវបានប្រើរួចហើយ។";
+        if(manual) byId("payment-instruction").textContent="មានបញ្ហាក្នុងការពិនិត្យ។ QR និងម៉ោងរាប់ថយក្រោយនៅបន្ត។ សូមសាកល្បងម្ដងទៀតក្រោយ 15 វិនាទី។";
         return null;
 
     }finally{
         isCheckingPayment = false;
+        if(manual && !paymentFinished && currentPurchaseId){
+            const btn=byId("manual-check-button");
+            const latest=getPendingPurchase();
+            const stillBeforeExpiry=serverExpiresAt && Date.now()<new Date(serverExpiresAt).getTime();
+            if(btn && latest?.purchaseId===currentPurchaseId && latest?.provider!=="aba" && stillBeforeExpiry){
+                btn.disabled=false;
+                btn.textContent="បញ្ជាក់បង់ប្រាក់";
+                btn.style.display="block";
+            }
+        }
     }
 }
 
 
 async function manualCheckPayment(){
-    if(manualCheckAttempted || !currentPurchaseId || isCheckingPayment || paymentFinished) return;
+    if(!currentPurchaseId || isCheckingPayment || paymentFinished) return;
     const p=getPendingPurchase();
     if(p?.provider==="aba") return;
     const btn=byId("manual-check-button");
-    if(btn){btn.disabled=true;btn.style.display="none";}
+    if(btn){btn.disabled=true;btn.textContent="កំពុងពិនិត្យ...";}
     await verifyPayment(true);
 }
 
@@ -3402,18 +3408,14 @@ function startPaymentVerification(id, expiry){
     paymentFinished = false;
     isCheckingPayment = false;
 
-    const savedManual = getPendingPurchase();
-    manualCheckAttempted = !!(
-        savedManual && savedManual.purchaseId === id &&
-        savedManual.manualCheckAttempted === true
-    );
+    // Ignore the old one-time local flag. Server-side cooldown is authoritative.
+    manualCheckAttempted = false;
 
     const manualBtn = byId("manual-check-button");
     const pendingForManualButton = getPendingPurchase();
     const canShowManualButton =
         pendingForManualButton?.purchaseId === id &&
         pendingForManualButton?.provider !== "aba" &&
-        !manualCheckAttempted &&
         Date.now() < new Date(serverExpiresAt).getTime();
     if(manualBtn){
         manualBtn.disabled = !canShowManualButton;
@@ -3469,9 +3471,11 @@ async function restorePendingPurchase(){
         (p.status === "expired" ||
          (Number.isFinite(expiryForRestore) && Date.now() >= expiryForRestore));
     byId("order-box").style.display = expiredPanelWasDismissed ? "none" : "block";
-    manualCheckAttempted=p.manualCheckAttempted===true;
+    // Old saved manualCheckAttempted flags are ignored; backend applies cooldown.
+    manualCheckAttempted=false;
     const restoreManualBtn=byId("manual-check-button");
-    if(restoreManualBtn){restoreManualBtn.disabled=true;restoreManualBtn.style.display="none";}
+    const canRestoreManual=p.provider!=="aba" && Number.isFinite(expiryForRestore) && Date.now()<expiryForRestore;
+    if(restoreManualBtn){restoreManualBtn.disabled=false;restoreManualBtn.textContent="បញ្ជាក់បង់ប្រាក់";restoreManualBtn.style.display=canRestoreManual?"block":"none";}
 
     if(p.status === "paid"){
         paymentFinished = true;
