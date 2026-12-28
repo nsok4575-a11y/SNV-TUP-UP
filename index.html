@@ -2082,7 +2082,12 @@ body.extra-has-selection #snv-telegram-float{bottom:auto;}
   </div>  
   <div id="modal-title" class="modal-title"></div>  
   <div id="modal-details" class="modal-details"></div>  
-  <div id="modal-price" class="modal-price"></div>  
+  <div id="modal-price" class="modal-price"></div>
+  <div id="bank-holder-field" style="margin:12px 0;text-align:left;">
+   <label for="bank-account-holder-name" style="display:block;margin-bottom:6px;color:#e5e7eb;font-weight:600;">ដោយសារតែប្រព័ន្ធធនាគារបច្ចុប្បន្នមិនអាចផ្ទៀងផ្ទាត់ស្វ័យប្រវត្តិបានសូមបញ្ចូលគណនីធនាគាររបស់អ្នកឱ្យបានត្រឹមត្រូវ </label>
+   <input id="bank-account-holder-name" type="text" maxlength="100" autocomplete="name" placeholder="ឈ្មោះគណនីធនាគាររបស់អ្នក" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #59627a;border-radius:9px;background:#101827;color:#fff;font-size:16px;">
+   <div style="font-size:12px;color:#aeb7c8;margin-top:6px;line-height:1.5;">សូមបញ្ចូលឈ្មោះម្ចាស់គណនីដែលបង្ហាញក្នុងកម្មវិធីធនាគាររបស់អ្នក មិនមែនឈ្មោះធនាគារទេ។ ឈ្មោះនេះប្រើសម្រាប់ជួយសម្គាល់ប្រតិបត្តិការប៉ុណ្ណោះ មិនមែនជាភស្តុតាងថាបានបង់ប្រាក់ទេ។</div>
+  </div>
   <button type="button" class="buy-button" id="modal-buy-button">បញ្ជាទិញ</button>  
   <div class="modal-note">ចុចប៊ូតុងមុន ឬបន្ទាប់ ដើម្បីមើលរូបភាពផ្សេងទៀត</div>  
  </div>  
@@ -2821,7 +2826,9 @@ frame.style.overflow = "hidden";
                     if(isFreePackage(p)){
                         openRandomPrankMedia();
                     }else{
-                        createPayment(p.id, buy, p);
+                        // Open package details first so the customer can enter
+                        // their bank account holder name before creating KHQR.
+                        openProductModal(p);
                     }
                 });
             }
@@ -3531,6 +3538,19 @@ async function createPayment(productId, button, product){
         return;
     }
 
+    const holderInput = byId("bank-account-holder-name");
+    const bankAccountHolderName = holderInput
+        ? holderInput.value.trim().replace(/\\s+/g, " ")
+        : "";
+
+    if(!bankAccountHolderName || bankAccountHolderName.length < 2 ||
+       bankAccountHolderName.length > 100 ||
+       /[\\u0000-\\u001F\\u007F]/.test(bankAccountHolderName)){
+        showMessage("សូមបញ្ចូលឈ្មោះម្ចាស់គណនីធនាគាររបស់អ្នកឱ្យបានត្រឹមត្រូវ។", "error");
+        if(holderInput) holderInput.focus();
+        return;
+    }
+
     if(isCreatingPayment) return;
 
     // អនុញ្ញាតឱ្យបង្កើតការបញ្ជាទិញថ្មី ទោះមានការបញ្ជាទិញចាស់ក៏ដោយ។
@@ -3555,14 +3575,9 @@ async function createPayment(productId, button, product){
 
         const c = getOrCreateCustomerCredentials();
 
-        const providerSelect = byId("payment-provider");
-        const provider = providerSelect && providerSelect.value === "aba"
-            ? "aba"
-            : "bakong";
-
-        const createFunction = provider === "aba"
-            ? "snv-create-aba"
-            : "snv-create-khqr";
+        // Account purchases use Bakong KHQR only.
+        const provider = "bakong";
+        const createFunction = "snv-create-khqr";
 
         const {data, error} =
             await supabaseClient.functions.invoke(
@@ -3570,6 +3585,7 @@ async function createPayment(productId, button, product){
                 {
                     body: {
                         product_id: productId,
+                        bank_account_holder_name: bankAccountHolderName,
                         device_secret: c.deviceSecret,
                         history_pin: c.historyPin
                     }
@@ -3627,7 +3643,7 @@ async function createPayment(productId, button, product){
            data.success !== true ||
            !data.purchase ||
            !data.payment ||
-           !(data.payment.qr || (provider === "aba" && data.payment.qr_image))){
+           !data.payment.qr){
 
             throw new Error(
                 data && data.error
