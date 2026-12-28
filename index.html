@@ -3537,19 +3537,26 @@ async function createPayment(productId, button, product){
         }
         return;
     }
+const holderInput = byId("bank-account-holder-name");
 
-    const holderInput = byId("bank-account-holder-name");
-    const bankAccountHolderName = holderInput
-        ? holderInput.value.trim().replace(/\\s+/g, " ")
-        : "";
+const bankAccountHolderName = holderInput
+    ? holderInput.value.trim().replace(/\s+/g, " ")
+    : "";
 
-    if(!bankAccountHolderName || bankAccountHolderName.length < 2 ||
-       bankAccountHolderName.length > 100 ||
-       /[\\u0000-\\u001F\\u007F]/.test(bankAccountHolderName)){
-        showMessage("សូមបញ្ចូលឈ្មោះម្ចាស់គណនីធនាគាររបស់អ្នកឱ្យបានត្រឹមត្រូវ។", "error");
-        if(holderInput) holderInput.focus();
-        return;
-    }
+if (
+    !bankAccountHolderName ||
+    [...bankAccountHolderName].length < 2 ||
+    [...bankAccountHolderName].length > 100 ||
+    /[\u0000-\u001F\u007F-\u009F]/u.test(bankAccountHolderName)
+) {
+    showMessage(
+        "សូមបញ្ចូលឈ្មោះម្ចាស់គណនីធនាគាររបស់អ្នកឱ្យបានត្រឹមត្រូវ។",
+        "error"
+    );
+
+    if (holderInput) holderInput.focus();
+    return;
+}
 
     if(isCreatingPayment) return;
 
